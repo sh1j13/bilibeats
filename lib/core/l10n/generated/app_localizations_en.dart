@@ -31,6 +31,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchPlaceholder => 'Search tracks, artists, or paste a BV ID';
 
   @override
+  String get clearSearch => 'Clear search';
+
+  @override
   String get themeToggleTooltip => 'Switch light/dark appearance';
 
   @override
@@ -158,6 +161,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get queueClear => 'Clear';
+
+  @override
+  String get queueClearTitle => 'Clear the play queue?';
+
+  @override
+  String get queueClearMessage =>
+      'All tracks will be removed from the queue. Your library and playlists won’t change.';
 
   @override
   String get queueRemoveItem => 'Remove';

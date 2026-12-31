@@ -46,6 +46,7 @@ class BiliBeatsShell extends ConsumerStatefulWidget {
   });
 
   static const searchFieldKey = ValueKey<String>('shell_search_field');
+  static const searchClearKey = ValueKey<String>('shell_search_clear');
   static const themeToggleKey = ValueKey<String>('shell_theme_toggle');
   static const localeToggleKey = ValueKey<String>('shell_locale_toggle');
   static const authChipKey = ValueKey<String>('shell_auth_chip');
@@ -93,11 +94,6 @@ class _BiliBeatsShellState extends ConsumerState<BiliBeatsShell> {
     super.initState();
     _section = widget.initialSection;
     _visitedSections = <AppSection>{_section};
-    _searchController.addListener(() {
-      if (mounted) {
-        setState(() {});
-      }
-    });
   }
 
   @override
@@ -128,6 +124,10 @@ class _BiliBeatsShellState extends ConsumerState<BiliBeatsShell> {
 
   void _submitSearch(String raw) {
     final query = raw.trim();
+    if (query.isEmpty && _section != AppSection.search) {
+      return;
+    }
+    _searchFocusNode.unfocus();
     setState(() {
       _searchQuery = query;
       _section = AppSection.search;
@@ -136,9 +136,19 @@ class _BiliBeatsShellState extends ConsumerState<BiliBeatsShell> {
     widget.onSearchSubmit?.call(query);
   }
 
+  void _clearSearch() {
+    _searchController.clear();
+    if (_section == AppSection.search && _searchQuery.isNotEmpty) {
+      setState(() => _searchQuery = '');
+      widget.onSearchSubmit?.call('');
+    }
+    _searchFocusNode.requestFocus();
+  }
+
   bool get _isReducedMotion =>
+      MediaQuery.disableAnimationsOf(context) ||
       ref.read(appPreferencesProvider).value?.motionMode.trim().toLowerCase() ==
-      'reduced';
+          'reduced';
 
   void _setLyricsOpen(bool open) {
     if (_lyricsOpen == open && (!open || _lyricsBackdropActive)) {
@@ -564,6 +574,10 @@ class _BiliBeatsShellState extends ConsumerState<BiliBeatsShell> {
                         tokens: tokens,
                         l10n: l10n,
                         onSearchSubmit: _submitSearch,
+                        onClearSearch: _clearSearch,
+                        hasSubmittedQuery:
+                            _section == AppSection.search &&
+                            _searchQuery.isNotEmpty,
                         onToggleTheme: prefsLoaded ? _toggleThemeMode : null,
                         onToggleLocale: prefsLoaded ? _toggleLocale : null,
                       ),
@@ -1025,6 +1039,8 @@ class _TopBar extends StatelessWidget {
     required this.tokens,
     required this.l10n,
     required this.onSearchSubmit,
+    required this.onClearSearch,
+    required this.hasSubmittedQuery,
     required this.onToggleTheme,
     required this.onToggleLocale,
   });
@@ -1034,6 +1050,8 @@ class _TopBar extends StatelessWidget {
   final BiliBeatsTokens tokens;
   final AppLocalizations l10n;
   final ValueChanged<String> onSearchSubmit;
+  final VoidCallback onClearSearch;
+  final bool hasSubmittedQuery;
   final VoidCallback? onToggleTheme;
   final VoidCallback? onToggleLocale;
 
@@ -1077,19 +1095,27 @@ class _TopBar extends StatelessWidget {
                         minWidth: 42,
                         minHeight: BiliBeatsLayout.capsuleHeight,
                       ),
-                      suffixIcon: controller.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: l10n.close,
-                              onPressed: controller.clear,
-                              iconSize: 16,
-                              constraints: const BoxConstraints.tightFor(
-                                width: 34,
-                                height: 34,
-                              ),
-                              padding: EdgeInsets.zero,
-                              icon: const Icon(Icons.close_rounded),
+                      suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: controller,
+                        builder: (context, value, _) {
+                          if (value.text.isEmpty && !hasSubmittedQuery) {
+                            return const SizedBox.shrink();
+                          }
+                          return IconButton(
+                            key: BiliBeatsShell.searchClearKey,
+                            tooltip: l10n.clearSearch,
+                            onPressed: onClearSearch,
+                            iconSize: 16,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 34,
+                              height: 34,
                             ),
+                            padding: EdgeInsets.zero,
+                            icon: const Icon(Icons.close_rounded),
+                          );
+                        },
+                      ),
+                      suffixIconConstraints: const BoxConstraints(),
                     ),
                   ),
                 ),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/bridge/app_providers.dart';
 import '../core/bridge/bridge_session.dart';
+import '../core/design_system/window_accessibility.dart';
 import '../core/l10n/generated/app_localizations.dart';
 import '../core/theme/app_theme.dart';
 import 'shell_page.dart';
@@ -112,6 +113,7 @@ class _BiliBeatsAppState extends ConsumerState<BiliBeatsApp> {
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      builder: (context, child) => WindowAccessibility(child: child!),
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       theme: BiliBeatsTheme.light(),
       darkTheme: BiliBeatsTheme.dark(),

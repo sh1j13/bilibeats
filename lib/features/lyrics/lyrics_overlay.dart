@@ -150,7 +150,8 @@ class _LyricsOverlayState extends ConsumerState<LyricsOverlay>
         .toLowerCase();
   }
 
-  bool _isReducedMotion() => _motionMode() == 'reduced';
+  bool _isReducedMotion() =>
+      MediaQuery.disableAnimationsOf(context) || _motionMode() == 'reduced';
 
   bool get _shouldTick {
     final states = ref.read(engineStatesProvider).value;

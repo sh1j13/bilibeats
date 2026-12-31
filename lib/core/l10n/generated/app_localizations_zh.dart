@@ -31,6 +31,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get searchPlaceholder => '搜索歌曲、歌手或粘贴 BV 号';
 
   @override
+  String get clearSearch => '清除搜索';
+
+  @override
   String get themeToggleTooltip => '切换浅色/深色外观';
 
   @override
@@ -157,6 +160,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get queueClear => '清空';
+
+  @override
+  String get queueClearTitle => '清空播放队列？';
+
+  @override
+  String get queueClearMessage => '队列中的曲目将全部移除，资料库和歌单不受影响。';
 
   @override
   String get queueRemoveItem => '移除';

@@ -19,6 +19,7 @@ class QueueDrawer extends ConsumerWidget {
   const QueueDrawer({super.key, required this.onClose});
 
   static const clearButtonKey = ValueKey<String>('queue_drawer_clear');
+  static const confirmClearButtonKey = ValueKey<String>('queue_confirm_clear');
   static const closeButtonKey = ValueKey<String>('queue_drawer_close');
 
   static Key itemKey(int index) => ValueKey<String>('queue_drawer_item_$index');
@@ -40,6 +41,68 @@ class QueueDrawer extends ConsumerWidget {
       await action(session);
     } on Object catch (error) {
       toastNotifier.showError(formatCommandError(l10n, error));
+    }
+  }
+
+  Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
+    final tokens = BiliBeatsTokens.of(context);
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierColor: tokens.modalBarrier,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: LiquidGlassSurface(
+            variant: LiquidGlassVariant.modal,
+            borderRadius: BorderRadius.circular(BiliBeatsLayout.islandRadius),
+            padding: EdgeInsets.all(tokens.spaceXl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  l10n.queueClearTitle,
+                  style: Theme.of(dialogContext).textTheme.titleMedium,
+                ),
+                SizedBox(height: tokens.spaceSm),
+                Text(
+                  l10n.queueClearMessage,
+                  style: Theme.of(dialogContext).textTheme.bodyMedium
+                      ?.copyWith(color: tokens.textSecondary),
+                ),
+                SizedBox(height: tokens.spaceLg),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: <Widget>[
+                    TextButton(
+                      autofocus: true,
+                      onPressed: () => Navigator.of(dialogContext).pop(false),
+                      child: Text(l10n.cancel),
+                    ),
+                    SizedBox(width: tokens.spaceSm),
+                    FilledButton(
+                      key: confirmClearButtonKey,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: tokens.errorText,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () => Navigator.of(dialogContext).pop(true),
+                      child: Text(l10n.queueClear),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      await _invoke(context, ref, (s) => s.clearQueue());
     }
   }
 
@@ -108,9 +171,7 @@ class QueueDrawer extends ConsumerWidget {
                     key: clearButtonKey,
                     onPressed: items.isEmpty
                         ? null
-                        : () => unawaited(
-                            _invoke(context, ref, (s) => s.clearQueue()),
-                          ),
+                        : () => unawaited(_confirmClear(context, ref)),
                     style: TextButton.styleFrom(
                       foregroundColor: tokens.accent,
                       padding: EdgeInsets.symmetric(

@@ -8,6 +8,7 @@
   "navProfile": "Profile",
   "navSettings": "Settings",
   "searchPlaceholder": "Search tracks, artists, or paste a BV ID",
+  "clearSearch": "Clear search",
   "themeToggleTooltip": "Switch light/dark appearance",
   "themeLight": "Light",
   "themeDark": "Dark",
@@ -52,6 +53,8 @@
   "queueEmpty": "Your queue is empty",
   "queueEmptyHint": "Play a track or add it to the queue to manage it here",
   "queueClear": "Clear",
+  "queueClearTitle": "Clear the play queue?",
+  "queueClearMessage": "All tracks will be removed from the queue. Your library and playlists won’t change.",
   "queueRemoveItem": "Remove",
   "queueNowPlaying": "Now Playing",
 

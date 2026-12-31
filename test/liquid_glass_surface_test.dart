@@ -87,9 +87,8 @@ class _PendingPrefsNotifier extends AppPreferencesNotifier {
 }
 
 class _RecordingCoverPaletteExtractor extends CoverPaletteExtractor {
-  _RecordingCoverPaletteExtractor({
-    required this.loader,
-  }) : super(rgbaLoader: loader);
+  _RecordingCoverPaletteExtractor({required this.loader})
+    : super(rgbaLoader: loader);
 
   final Future<Uint8List?> Function(String normalizedUrl) loader;
   final List<String?> requestedUrls = <String?>[];
@@ -419,7 +418,8 @@ void main() {
             expect(
               renderFilter.backdropKey != null,
               grouped,
-              reason: 'backdropKey presence mismatch for mode=$mode grouped=$grouped',
+              reason:
+                  'backdropKey presence mismatch for mode=$mode grouped=$grouped',
             );
             expect(
               _hasFilledDecoratedBox(
@@ -1198,33 +1198,33 @@ void main() {
   });
 
   group('BiliBeatsShellInsets', () {
-    testWidgets('returns EdgeInsets.zero when absent and provided insets when present', (
-      WidgetTester tester,
-    ) async {
-      EdgeInsets? readInsets;
+    testWidgets(
+      'returns EdgeInsets.zero when absent and provided insets when present',
+      (WidgetTester tester) async {
+        EdgeInsets? readInsets;
 
-      Widget probe() => Builder(
-        builder: (context) {
-          readInsets = BiliBeatsShellInsets.of(context);
-          return const SizedBox.shrink();
-        },
-      );
+        Widget probe() => Builder(
+          builder: (context) {
+            readInsets = BiliBeatsShellInsets.of(context);
+            return const SizedBox.shrink();
+          },
+        );
 
-      await tester.pumpWidget(Directionality(
-        textDirection: TextDirection.ltr,
-        child: probe(),
-      ));
-      expect(readInsets, EdgeInsets.zero);
+        await tester.pumpWidget(
+          Directionality(textDirection: TextDirection.ltr, child: probe()),
+        );
+        expect(readInsets, EdgeInsets.zero);
 
-      const expected = EdgeInsets.only(top: 68, bottom: 100);
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: BiliBeatsShellInsets(insets: expected, child: probe()),
-        ),
-      );
-      expect(readInsets, expected);
-    });
+        const expected = EdgeInsets.only(top: 68, bottom: 100);
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: BiliBeatsShellInsets(insets: expected, child: probe()),
+          ),
+        );
+        expect(readInsets, expected);
+      },
+    );
 
     testWidgets('updateShouldNotify triggers rebuild only when insets change', (
       WidgetTester tester,
@@ -1263,5 +1263,49 @@ void main() {
       );
       expect(builds, 2);
     });
+  });
+
+  group('WindowAccessibility & MediaQuery overrides', () {
+    testWidgets(
+      'LiquidGlassSurface skips BackdropFilter under highContrast or disableAnimations',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: BiliBeatsTheme.light(),
+            home: const MediaQuery(
+              data: MediaQueryData(highContrast: true),
+              child: Scaffold(
+                body: Center(
+                  child: LiquidGlassSurface(
+                    reducedMotion: false,
+                    child: SizedBox(width: 120, height: 48),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(find.byType(BackdropFilter), findsNothing);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: BiliBeatsTheme.light(),
+              home: const MediaQuery(
+                data: MediaQueryData(disableAnimations: true),
+                child: Scaffold(
+                  body: Center(
+                    child: LiquidGlassSurface(
+                      child: SizedBox(width: 120, height: 48),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(find.byType(BackdropFilter), findsNothing);
+      },
+    );
   });
 }

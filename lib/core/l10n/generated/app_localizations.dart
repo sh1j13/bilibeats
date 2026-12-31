@@ -137,6 +137,12 @@ abstract class AppLocalizations {
   /// **'搜索歌曲、歌手或粘贴 BV 号'**
   String get searchPlaceholder;
 
+  /// No description provided for @clearSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除搜索'**
+  String get clearSearch;
+
   /// No description provided for @themeToggleTooltip.
   ///
   /// In zh, this message translates to:
@@ -388,6 +394,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'清空'**
   String get queueClear;
+
+  /// No description provided for @queueClearTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空播放队列？'**
+  String get queueClearTitle;
+
+  /// No description provided for @queueClearMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'队列中的曲目将全部移除，资料库和歌单不受影响。'**
+  String get queueClearMessage;
 
   /// No description provided for @queueRemoveItem.
   ///

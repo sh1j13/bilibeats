@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/bridge/app_providers.dart';
 import '../../core/design_system/tokens.dart';
+import '../../core/design_system/window_accessibility.dart';
 
 /// Material presets for [LiquidGlassSurface].
 enum LiquidGlassVariant {
@@ -158,10 +159,14 @@ class LiquidGlassSurface extends StatelessWidget {
         ? BiliBeatsTokens.dark
         : BiliBeatsTokens.of(context);
     final resolvedRadius = _resolveBorderRadius();
-    final fillColor = _resolveFillColor(
-      tokens,
-      effectiveReducedMotion: effectiveReducedMotion,
-    );
+    final prefersOpaque = WindowAccessibility.prefersOpaqueSurfaces(context);
+    final highContrast = MediaQuery.highContrastOf(context);
+    final fillColor = prefersOpaque
+        ? tokens.bgElevated
+        : _resolveFillColor(
+            tokens,
+            effectiveReducedMotion: effectiveReducedMotion,
+          );
     final textDirection = Directionality.maybeOf(context);
 
     final innerContent = padding != null
@@ -172,8 +177,10 @@ class LiquidGlassSurface extends StatelessWidget {
       key: LiquidGlassSurface.borderPaintKey,
       foregroundPainter: _LiquidGlassBorderPainter(
         borderRadius: resolvedRadius,
-        topColor: tokens.glassSpecularTop,
-        bottomColor: tokens.glassSpecularBottom,
+        topColor: highContrast ? tokens.textSecondary : tokens.glassSpecularTop,
+        bottomColor: highContrast
+            ? tokens.textSecondary
+            : tokens.glassSpecularBottom,
         strokeWidth: _borderStrokeWidth,
         textDirection: textDirection,
       ),
@@ -181,15 +188,17 @@ class LiquidGlassSurface extends StatelessWidget {
         decoration: BoxDecoration(color: fillColor),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: const <double>[0.0, 0.42],
-              colors: <Color>[
-                tokens.glassInnerGlow,
-                tokens.glassInnerGlow.withValues(alpha: 0.0),
-              ],
-            ),
+            gradient: prefersOpaque
+                ? null
+                : LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const <double>[0.0, 0.42],
+                    colors: <Color>[
+                      tokens.glassInnerGlow,
+                      tokens.glassInnerGlow.withValues(alpha: 0.0),
+                    ],
+                  ),
           ),
           child: Material(type: MaterialType.transparency, child: innerContent),
         ),
@@ -197,7 +206,7 @@ class LiquidGlassSurface extends StatelessWidget {
     );
 
     final Widget blurredOrSolid;
-    if (effectiveReducedMotion) {
+    if (prefersOpaque || effectiveReducedMotion) {
       blurredOrSolid = surfaceBody;
     } else {
       final sigma = _resolveBlurSigma();
@@ -242,12 +251,14 @@ class LiquidGlassSurface extends StatelessWidget {
     return Consumer(
       child: child,
       builder: (context, ref, stableChild) {
-        final isReduced = ref.watch(
-          appPreferencesProvider.select(
-            (async) =>
-                async.value?.motionMode.trim().toLowerCase() == 'reduced',
-          ),
-        );
+        final isReduced =
+            MediaQuery.disableAnimationsOf(context) ||
+            ref.watch(
+              appPreferencesProvider.select(
+                (async) =>
+                    async.value?.motionMode.trim().toLowerCase() == 'reduced',
+              ),
+            );
         return _buildSurface(
           context,
           effectiveReducedMotion: isReduced,
