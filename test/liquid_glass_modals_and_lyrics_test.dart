@@ -114,7 +114,6 @@ class _FakeBridgeApi implements RustLibApi {
   int startQrCalls = 0;
   int pollQrCalls = 0;
   Object? smsCaptchaError;
-  final List<int> offsetWrites = <int>[];
 
   Future<void> close() async {
     await statesController.close();
@@ -413,10 +412,7 @@ class _FakeBridgeApi implements RustLibApi {
     required String bvid,
     required String cid,
     required int offsetMs,
-  }) async {
-    offsetWrites.add(offsetMs);
-    return offsetMs;
-  }
+  }) async => offsetMs;
 
   @override
   Future<ListeningStats> crateApiGetListeningStats() async => ListeningStats(
@@ -552,7 +548,7 @@ void main() {
   group('BiliBeatsTokens.modalBarrier', () {
     test('defines tuned Light/Dark tokens and wires copyWith and lerp', () {
       expect(BiliBeatsTokens.light.modalBarrier, const Color(0x38000000));
-      expect(BiliBeatsTokens.dark.modalBarrier, const Color(0x59000000));
+      expect(BiliBeatsTokens.dark.modalBarrier, const Color(0x66000000));
 
       const override = Color(0x44112233);
       expect(
@@ -571,46 +567,39 @@ void main() {
       );
     });
 
-    test(
-      'preserves WCAG AA >= 4.5:1 for textPrimary, textSecondary, and errorText on modal glassFillDense',
-      () {
-        const lightCanvas = Color(0xFFF4F5F8);
-        const darkCanvas = Color(0xFF0A0B0F);
+    test('preserves WCAG AA >= 4.5:1 for textPrimary, textSecondary, and errorText on modal glassFillDense', () {
+      const lightCanvas = Color(0xFFF4F5F8);
+      const darkCanvas = Color(0xFF0A0B0F);
 
-        final lightSurface = Color.alphaBlend(
-          BiliBeatsTokens.light.glassFillDense,
-          Color.alphaBlend(BiliBeatsTokens.light.modalBarrier, lightCanvas),
-        );
-        final darkSurface = Color.alphaBlend(
-          BiliBeatsTokens.dark.glassFillDense,
-          Color.alphaBlend(BiliBeatsTokens.dark.modalBarrier, darkCanvas),
-        );
+      final lightSurface = Color.alphaBlend(
+        BiliBeatsTokens.light.glassFillDense,
+        Color.alphaBlend(BiliBeatsTokens.light.modalBarrier, lightCanvas),
+      );
+      final darkSurface = Color.alphaBlend(
+        BiliBeatsTokens.dark.glassFillDense,
+        Color.alphaBlend(BiliBeatsTokens.dark.modalBarrier, darkCanvas),
+      );
 
-        for (final entry in <(String, Color, Color)>[
-          ('light textPrimary', BiliBeatsTokens.light.textPrimary, lightSurface),
-          (
-            'light textSecondary',
-            BiliBeatsTokens.light.textSecondary,
-            lightSurface,
-          ),
-          ('light errorText', BiliBeatsTokens.light.errorText, lightSurface),
-          ('dark textPrimary', BiliBeatsTokens.dark.textPrimary, darkSurface),
-          (
-            'dark textSecondary',
-            BiliBeatsTokens.dark.textSecondary,
-            darkSurface,
-          ),
-          ('dark errorText', BiliBeatsTokens.dark.errorText, darkSurface),
-        ]) {
-          final ratio = _contrastRatio(entry.$2, entry.$3);
-          expect(
-            ratio,
-            greaterThanOrEqualTo(4.5),
-            reason: '${entry.$1} contrast was ${ratio.toStringAsFixed(2)}:1',
-          );
-        }
-      },
-    );
+      for (final entry in <(String, Color, Color)>[
+        ('light textPrimary', BiliBeatsTokens.light.textPrimary, lightSurface),
+        (
+          'light textSecondary',
+          BiliBeatsTokens.light.textSecondary,
+          lightSurface,
+        ),
+        ('light errorText', BiliBeatsTokens.light.errorText, lightSurface),
+        ('dark textPrimary', BiliBeatsTokens.dark.textPrimary, darkSurface),
+        ('dark textSecondary', BiliBeatsTokens.dark.textSecondary, darkSurface),
+        ('dark errorText', BiliBeatsTokens.dark.errorText, darkSurface),
+      ]) {
+        final ratio = _contrastRatio(entry.$2, entry.$3);
+        expect(
+          ratio,
+          greaterThanOrEqualTo(4.5),
+          reason: '${entry.$1} contrast was ${ratio.toStringAsFixed(2)}:1',
+        );
+      }
+    });
   });
 
   group('Unified Liquid Glass modals', () {
@@ -737,9 +726,7 @@ void main() {
               api: api,
               themeMode: themeMode,
               locale: locale,
-              child: const BiliBeatsShell(
-                initialSection: AppSection.library,
-              ),
+              child: const BiliBeatsShell(initialSection: AppSection.library),
             ),
           );
           api.authController.add(api.auth);
@@ -851,7 +838,7 @@ void main() {
   group('LyricsOverlay Liquid Glass controls and shell clearance', () {
     for (final motionMode in <String>['immersive', 'standard', 'reduced']) {
       testWidgets(
-        'wraps close, translation toggle, transport deck, and offset bar in darkOverlay glass [$motionMode]',
+        'wraps close and translation toggle in darkOverlay glass [$motionMode]',
         (tester) async {
           await _setSurfaceSize(tester, const Size(1280, 800));
           final api = _FakeBridgeApi(
@@ -908,16 +895,9 @@ void main() {
             find.byKey(LyricsOverlay.translationToggleKey),
             expectBackdropFilter: expectBlur,
           );
-          _expectDarkOverlayGlassAncestor(
-            tester,
-            find.byKey(LyricsOverlay.playPauseButtonKey),
-            expectBackdropFilter: expectBlur,
-          );
-          _expectDarkOverlayGlassAncestor(
-            tester,
-            find.byKey(LyricsOverlay.offsetBarKey),
-            expectBackdropFilter: expectBlur,
-          );
+          expect(find.byKey(LyricsOverlay.playPauseButtonKey), findsOneWidget);
+          expect(find.text('-200ms'), findsNothing);
+          expect(find.text('+200ms'), findsNothing);
 
           if (!expectBlur) {
             expect(
@@ -933,30 +913,6 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.binding.transientCallbackCount, 0);
           expect(SchedulerBinding.instance.hasScheduledFrame, isFalse);
-
-          // Bump offset to +200 ms and verify WCAG AAA contrast (>= 14:1)
-          // over brightest clamped glow slot + 0.40 scrim.
-          await tester.tap(find.byKey(LyricsOverlay.offsetIncreaseKey));
-          await tester.pump();
-          final pillDecor = tester
-              .widget<DecoratedBox>(find.byKey(LyricsOverlay.offsetBarKey))
-              .decoration as BoxDecoration;
-          final valueText = tester.widget<Text>(find.text('+200 ms'));
-          const worstGlow = Color(0xFF915D1B);
-          const overlayCanvas = Color(0xFF0D0D10);
-          final scrimmed = Color.alphaBlend(
-            overlayCanvas.withValues(alpha: 0.40),
-            worstGlow,
-          );
-          final pillBg = Color.alphaBlend(pillDecor.color!, scrimmed);
-          final valueFg = Color.alphaBlend(valueText.style!.color!, pillBg);
-          expect(_contrastRatio(valueFg, pillBg), greaterThanOrEqualTo(14.0));
-          expect(valueText.style?.color, const Color(0xFFF5F5F7));
-          expect(pillDecor.border, isA<Border>());
-          expect(
-            (pillDecor.border! as Border).top.color,
-            isNot(equals(const Color(0xFFF5F5F7).withValues(alpha: 0.18))),
-          );
 
           _expectNoFlutterErrors(tester);
         },
@@ -982,10 +938,7 @@ void main() {
           addTearDown(api.close);
 
           await tester.pumpWidget(
-            _buildTestApp(
-              api: api,
-              child: const BiliBeatsShell(),
-            ),
+            _buildTestApp(api: api, child: const BiliBeatsShell()),
           );
           await tester.pump();
           api.queueController.add(
@@ -1017,8 +970,8 @@ void main() {
           expect(overlay.bottomSafeInset, 100.0);
 
           final playerBarRect = tester.getRect(find.byType(PlayerBar));
-          final offsetBarRect = tester.getRect(
-            find.byKey(LyricsOverlay.offsetBarKey),
+          final transportRect = tester.getRect(
+            find.byKey(LyricsOverlay.playPauseButtonKey),
           );
           final lyricsListRect = tester.getRect(
             find.descendant(
@@ -1027,7 +980,7 @@ void main() {
             ),
           );
 
-          expect(offsetBarRect.bottom, lessThanOrEqualTo(playerBarRect.top));
+          expect(transportRect.bottom, lessThanOrEqualTo(playerBarRect.top));
           expect(lyricsListRect.bottom, lessThanOrEqualTo(playerBarRect.top));
           _expectNoFlutterErrors(tester);
         },
@@ -1047,9 +1000,7 @@ void main() {
           _buildTestApp(
             api: api,
             themeMode: ThemeMode.light,
-            child: const Scaffold(
-              body: PlayerBar(isLyricsOpen: false),
-            ),
+            child: const Scaffold(body: PlayerBar(isLyricsOpen: false)),
           ),
         );
         await tester.pump();
@@ -1064,9 +1015,7 @@ void main() {
           _buildTestApp(
             api: api,
             themeMode: ThemeMode.light,
-            child: const Scaffold(
-              body: PlayerBar(isLyricsOpen: true),
-            ),
+            child: const Scaffold(body: PlayerBar(isLyricsOpen: true)),
           ),
         );
         await tester.pump();

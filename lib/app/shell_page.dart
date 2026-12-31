@@ -20,6 +20,7 @@ import '../features/settings/settings_page.dart';
 import '../shared/utils/local_toast.dart';
 import '../shared/widgets/ambient_glass_canvas.dart';
 import '../shared/widgets/artwork_image.dart';
+import '../shared/widgets/bili_glass.dart';
 import '../shared/widgets/liquid_glass_surface.dart';
 import '../shared/widgets/player_bar.dart';
 import '../shared/widgets/queue_drawer.dart';
@@ -46,6 +47,7 @@ class BiliBeatsShell extends ConsumerStatefulWidget {
   });
 
   static const searchFieldKey = ValueKey<String>('shell_search_field');
+  static const searchClearKey = ValueKey<String>('shell_search_clear');
   static const themeToggleKey = ValueKey<String>('shell_theme_toggle');
   static const localeToggleKey = ValueKey<String>('shell_locale_toggle');
   static const authChipKey = ValueKey<String>('shell_auth_chip');
@@ -93,11 +95,6 @@ class _BiliBeatsShellState extends ConsumerState<BiliBeatsShell> {
     super.initState();
     _section = widget.initialSection;
     _visitedSections = <AppSection>{_section};
-    _searchController.addListener(() {
-      if (mounted) {
-        setState(() {});
-      }
-    });
   }
 
   @override
@@ -128,6 +125,8 @@ class _BiliBeatsShellState extends ConsumerState<BiliBeatsShell> {
 
   void _submitSearch(String raw) {
     final query = raw.trim();
+    if (query.isEmpty && _section != AppSection.search) return;
+    _searchFocusNode.unfocus();
     setState(() {
       _searchQuery = query;
       _section = AppSection.search;
@@ -136,9 +135,19 @@ class _BiliBeatsShellState extends ConsumerState<BiliBeatsShell> {
     widget.onSearchSubmit?.call(query);
   }
 
+  void _clearSearch() {
+    _searchController.clear();
+    if (_section == AppSection.search && _searchQuery.isNotEmpty) {
+      setState(() => _searchQuery = '');
+      widget.onSearchSubmit?.call('');
+    }
+    _searchFocusNode.requestFocus();
+  }
+
   bool get _isReducedMotion =>
+      MediaQuery.disableAnimationsOf(context) ||
       ref.read(appPreferencesProvider).value?.motionMode.trim().toLowerCase() ==
-      'reduced';
+          'reduced';
 
   void _setLyricsOpen(bool open) {
     if (_lyricsOpen == open && (!open || _lyricsBackdropActive)) {
@@ -166,15 +175,27 @@ class _BiliBeatsShellState extends ConsumerState<BiliBeatsShell> {
     _setLyricsOpen(!_lyricsOpen);
   }
 
+  void _closeQueue() {
+    if (_queueOpen) setState(() => _queueOpen = false);
+  }
+
   void _toggleQueue() {
-    setState(() => _queueOpen = !_queueOpen);
+    // The queue must be visible when its dock button is active.
+    if (_lyricsOpen) {
+      _closeLyrics();
+      setState(() => _queueOpen = true);
+    } else {
+      setState(() => _queueOpen = !_queueOpen);
+    }
   }
 
   void _handleEscape() {
     if (_lyricsOpen) {
       _closeLyrics();
-    } else if (_queueOpen) {
-      setState(() => _queueOpen = false);
+    } else if (_searchFocusNode.hasFocus) {
+      _searchFocusNode.unfocus();
+    } else {
+      _closeQueue();
     }
   }
 
@@ -189,6 +210,10 @@ class _BiliBeatsShellState extends ConsumerState<BiliBeatsShell> {
   }
 
   void _focusSearch() {
+    if (MediaQuery.sizeOf(context).width <
+        BiliBeatsLayout.splitQueueBreakpoint) {
+      _closeQueue();
+    }
     final wasLyricsOpen = _lyricsOpen;
     setState(() {
       _lyricsOpen = false;
@@ -269,7 +294,8 @@ class _BiliBeatsShellState extends ConsumerState<BiliBeatsShell> {
     final isCtrlOrMeta = hw.isControlPressed || hw.isMetaPressed;
     final isAlt = hw.isAltPressed;
 
-    if (key == LogicalKeyboardKey.escape && (_lyricsOpen || _queueOpen)) {
+    if (key == LogicalKeyboardKey.escape &&
+        (_lyricsOpen || _queueOpen || _searchFocusNode.hasFocus)) {
       _handleEscape();
       return KeyEventResult.handled;
     }
@@ -439,13 +465,14 @@ class _BiliBeatsShellState extends ConsumerState<BiliBeatsShell> {
     final l10n = AppLocalizations.of(context);
     final auth = ref.watch(authStatusProvider).value;
     final prefsLoaded = ref.watch(appPreferencesProvider).value != null;
-    final isReducedMotion = ref.watch(
+    final prefersReducedMotion = ref.watch(
       appPreferencesProvider.select(
         (async) => async.value?.motionMode.trim().toLowerCase() == 'reduced',
       ),
     );
+    final isReducedMotion =
+        prefersReducedMotion || MediaQuery.disableAnimationsOf(context);
     const margin = BiliBeatsLayout.islandMargin;
-    const topBarRight = 16.0;
     const topInset = margin + BiliBeatsLayout.capsuleHeight + margin;
     const bottomInset = margin + BiliBeatsLayout.playerBarHeight + margin;
     const toastBottom = 108.0;
@@ -457,127 +484,328 @@ class _BiliBeatsShellState extends ConsumerState<BiliBeatsShell> {
       child: Scaffold(
         backgroundColor: tokens.bgCanvas,
         body: BackdropGroup(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final isCompact =
-                  constraints.maxWidth < BiliBeatsLayout.compactBreakpoint;
-              final sidebarWidth = isCompact
-                  ? BiliBeatsLayout.sidebarCompactWidth
-                  : BiliBeatsLayout.sidebarWidth;
-              final contentLeft = sidebarWidth + margin;
-              final chromeLeft = sidebarWidth + margin * 2;
-              final animMedium = isReducedMotion
-                  ? Duration.zero
-                  : tokens.motionMedium;
-              final animSlow = isReducedMotion
-                  ? Duration.zero
-                  : tokens.motionSlow;
+          child: BiliGlassGroup(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompact =
+                    constraints.maxWidth < BiliBeatsLayout.compactBreakpoint;
+                final useIconRail =
+                    constraints.maxWidth < BiliBeatsLayout.iconRailBreakpoint;
+                final sidebarWidth = useIconRail
+                    ? BiliBeatsLayout.iconRailWidth
+                    : isCompact
+                    ? BiliBeatsLayout.sidebarCompactWidth
+                    : BiliBeatsLayout.sidebarWidth;
+                final dockQueue =
+                    constraints.maxWidth >=
+                    BiliBeatsLayout.splitQueueBreakpoint;
+                final queueVisible = _queueOpen && !_lyricsOpen;
+                final queueOverContent = queueVisible && !dockQueue;
+                final contentLeft = sidebarWidth + margin;
+                final chromeLeft =
+                    sidebarWidth + margin + BiliBeatsLayout.sideGutter;
+                const chromeRight = BiliBeatsLayout.sideGutter;
+                const playerRight = BiliBeatsLayout.playerRightInset;
+                final accountWidth = useIconRail
+                    ? sidebarWidth
+                    : sidebarWidth - BiliBeatsLayout.accountDockInset * 2;
+                final queueWidth = BiliBeatsLayout.queueDrawerWidthFor(
+                  windowWidth: constraints.maxWidth,
+                  sidebarWidth: sidebarWidth,
+                );
+                final lyricsDockInset =
+                    ((constraints.maxWidth -
+                                BiliBeatsLayout.lyricsDockMaxWidth) /
+                            2)
+                        .clamp(BiliBeatsSpacing.xl, double.infinity)
+                        .toDouble();
+                final animMedium = isReducedMotion
+                    ? Duration.zero
+                    : tokens.motionMedium;
+                final animSlow = isReducedMotion
+                    ? Duration.zero
+                    : tokens.motionSlow;
 
-              return Stack(
-                children: <Widget>[
-                  // Layer 0: Full-window Ambient Cover-Glow Canvas.
-                  const Positioned.fill(child: AmbientGlassCanvas()),
-                  // Layer 1: Full-bleed scroll-under content stage right of sidebar.
-                  Positioned(
-                    left: contentLeft,
-                    right: 0,
-                    top: 0,
-                    bottom: 0,
-                    child: ExcludeFocus(
-                      excluding: _lyricsOpen,
-                      child: BiliBeatsShellInsets(
-                        insets: const EdgeInsets.only(
-                          top: topInset,
-                          bottom: bottomInset,
-                        ),
-                        child: ClipRect(
-                          child: IndexedStack(
-                            sizing: StackFit.expand,
-                            index: _section.index,
-                            children: <Widget>[
-                              for (final section in AppSection.values)
-                                KeyedSubtree(
-                                  key: ValueKey<AppSection>(section),
-                                  child: Builder(
-                                    builder: (sectionContext) =>
-                                        _buildSectionContent(
-                                          section,
-                                          sectionContext,
+                return Stack(
+                  children: <Widget>[
+                    // Layer 0: Full-window Ambient Cover-Glow Canvas.
+                    const Positioned.fill(child: AmbientGlassCanvas()),
+                    // Layer 1: Full-bleed scroll-under content stage right of sidebar.
+                    Positioned(
+                      left: contentLeft,
+                      right: dockQueue && _queueOpen
+                          ? queueWidth + playerRight + margin
+                          : chromeRight,
+                      top: 0,
+                      bottom: 0,
+                      child: ExcludeFocus(
+                        excluding: _lyricsOpen || queueOverContent,
+                        child: ExcludeSemantics(
+                          excluding: _lyricsOpen || queueOverContent,
+                          child: BiliBeatsShellInsets(
+                            insets: const EdgeInsets.only(
+                              top: topInset,
+                              bottom: bottomInset,
+                            ),
+                            child: ClipRect(
+                              child: IndexedStack(
+                                sizing: StackFit.expand,
+                                index: _section.index,
+                                children: <Widget>[
+                                  for (final section in AppSection.values)
+                                    KeyedSubtree(
+                                      key: ValueKey<AppSection>(section),
+                                      child: ExcludeFocus(
+                                        excluding: _section != section,
+                                        child: TickerMode(
+                                          enabled: _section == section,
+                                          child: Builder(
+                                            builder: (sectionContext) =>
+                                                _buildSectionContent(
+                                                  section,
+                                                  sectionContext,
+                                                ),
+                                          ),
                                         ),
-                                  ),
-                                ),
-                            ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  // Layer 2: Floating left Sidebar island.
-                  Positioned(
-                    left: margin,
-                    top: margin,
-                    bottom: margin,
-                    width: sidebarWidth,
-                    child: ExcludeFocus(
-                      excluding: _lyricsOpen,
-                      child: _Sidebar(
-                        width: sidebarWidth,
-                        activeSection: _section,
-                        auth: auth,
-                        tokens: tokens,
-                        l10n: l10n,
-                        onSelectSection: (section) {
-                          final primary = FocusManager.instance.primaryFocus;
-                          if (primary != null &&
-                              primary != _shellFocusScopeNode &&
-                              _shellFocusScopeNode.descendants.contains(
-                                primary,
-                              )) {
-                            primary.unfocus(
+                    // Layer 2: Floating left Sidebar island.
+                    Positioned(
+                      left: margin,
+                      top: margin,
+                      bottom: bottomInset,
+                      width: sidebarWidth,
+                      child: ExcludeFocus(
+                        excluding: _lyricsOpen,
+                        child: _Sidebar(
+                          width: sidebarWidth,
+                          iconOnly: useIconRail,
+                          activeSection: _section,
+                          tokens: tokens,
+                          l10n: l10n,
+                          onSelectSection: (section) {
+                            if (queueOverContent) _closeQueue();
+                            if (section == AppSection.search) {
+                              _focusSearch();
+                              return;
+                            }
+                            final primary = FocusManager.instance.primaryFocus;
+                            if (primary != null &&
+                                primary != _shellFocusScopeNode &&
+                                _shellFocusScopeNode.descendants.contains(
+                                  primary,
+                                )) {
+                              primary.unfocus(
+                                disposition: UnfocusDisposition.scope,
+                              );
+                            }
+                            _searchFocusNode.unfocus(
                               disposition: UnfocusDisposition.scope,
                             );
+                            _shellFocusScopeNode.requestFocus();
+                            setState(() {
+                              _section = section;
+                              _visitedSections.add(section);
+                            });
+                          },
+                        ),
+                      ),
+                    ),
+                    // Account island shares the player bar's height and bottom edge.
+                    Positioned(
+                      left: margin + (sidebarWidth - accountWidth) / 2,
+                      bottom: margin,
+                      width: accountWidth,
+                      height: BiliBeatsLayout.playerBarHeight,
+                      child: ExcludeFocus(
+                        excluding: _lyricsOpen,
+                        child: _AccountDock(
+                          width: accountWidth,
+                          iconOnly: useIconRail,
+                          auth: auth,
+                          tokens: tokens,
+                          l10n: l10n,
+                          onAuthTap: () => _handleAuthTap(auth),
+                        ),
+                      ),
+                    ),
+                    // Layer 3: Floating top Search + Utility capsules.
+                    Positioned(
+                      left: chromeLeft,
+                      right: chromeRight,
+                      top: margin,
+                      height: BiliBeatsLayout.capsuleHeight,
+                      child: ExcludeFocus(
+                        excluding: _lyricsOpen,
+                        child: _TopBar(
+                          controller: _searchController,
+                          focusNode: _searchFocusNode,
+                          tokens: tokens,
+                          l10n: l10n,
+                          onSearchSubmit: _submitSearch,
+                          onClearSearch: _clearSearch,
+                          hasSubmittedQuery:
+                              _section == AppSection.search &&
+                              _searchQuery.isNotEmpty,
+                          onToggleTheme: prefsLoaded ? _toggleThemeMode : null,
+                          onToggleLocale: prefsLoaded ? _toggleLocale : null,
+                        ),
+                      ),
+                    ),
+                    // A narrow window keeps the queue dismissible without dimming the page.
+                    if (queueOverContent)
+                      Positioned(
+                        left: contentLeft,
+                        right: chromeRight,
+                        top: topInset,
+                        bottom: bottomInset,
+                        child: ModalBarrier(
+                          color: Colors.transparent,
+                          dismissible: true,
+                          onDismiss: _closeQueue,
+                          semanticsLabel: l10n.close,
+                        ),
+                      ),
+                    // Layer 4: Floating right QueueDrawer island.
+                    Positioned(
+                      right: playerRight,
+                      top: topInset,
+                      bottom: bottomInset,
+                      width: queueWidth,
+                      child: ExcludeFocus(
+                        excluding: !queueVisible,
+                        child: IgnorePointer(
+                          ignoring: !queueVisible,
+                          child: AnimatedSwitcher(
+                            duration: animMedium,
+                            switchInCurve: tokens.curveStandard,
+                            switchOutCurve: tokens.curveStandard,
+                            transitionBuilder: (child, animation) {
+                              return SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(0.18, 0),
+                                  end: Offset.zero,
+                                ).animate(animation),
+                                child: FadeTransition(
+                                  opacity: animation,
+                                  child: child,
+                                ),
+                              );
+                            },
+                            child: _queueOpen
+                                ? QueueDrawer(
+                                    key: const ValueKey<String>(
+                                      'shell_queue_drawer_open',
+                                    ),
+                                    width: queueWidth,
+                                    onClose: _closeQueue,
+                                  )
+                                : const SizedBox.shrink(
+                                    key: ValueKey<String>(
+                                      'shell_queue_drawer_closed',
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Layer 5: Full-bleed LyricsOverlay behind the always-accessible PlayerBar dock.
+                    Positioned.fill(
+                      child: BlockSemantics(
+                        blocking: _lyricsOpen,
+                        child: ExcludeSemantics(
+                          excluding: !_lyricsOpen,
+                          child: ExcludeFocus(
+                            excluding: !_lyricsOpen,
+                            child: IgnorePointer(
+                              ignoring: !_lyricsOpen,
+                              child: AnimatedSwitcher(
+                                duration: animSlow,
+                                switchInCurve: tokens.curveEmphasized,
+                                switchOutCurve: tokens.curveStandard,
+                                transitionBuilder: (child, animation) {
+                                  return SlideTransition(
+                                    position: Tween<Offset>(
+                                      begin: const Offset(0, 0.08),
+                                      end: Offset.zero,
+                                    ).animate(animation),
+                                    child: FadeTransition(
+                                      opacity: animation,
+                                      child: child,
+                                    ),
+                                  );
+                                },
+                                child: _lyricsOpen
+                                    ? ColoredBox(
+                                        key: const ValueKey<String>(
+                                          'shell_lyrics_overlay_open',
+                                        ),
+                                        color: tokens.bgCanvas,
+                                        child:
+                                            widget.lyricsOverlayBuilder?.call(
+                                              context,
+                                              _closeLyrics,
+                                            ) ??
+                                            LyricsOverlay(
+                                              onClose: _closeLyrics,
+                                              bottomSafeInset: bottomInset,
+                                            ),
+                                      )
+                                    : const SizedBox.shrink(
+                                        key: ValueKey<String>(
+                                          'shell_lyrics_overlay_closed',
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Layer 6: Floating bottom PlayerBar dock (morphs to centered dark glass over LyricsOverlay).
+                    AnimatedPositioned(
+                      duration: animSlow,
+                      curve: tokens.curveEmphasized,
+                      left: _lyricsOpen ? lyricsDockInset : chromeLeft,
+                      right: _lyricsOpen ? lyricsDockInset : playerRight,
+                      bottom: margin,
+                      height: BiliBeatsLayout.playerBarHeight,
+                      child: AnimatedTheme(
+                        duration: animSlow,
+                        curve: tokens.curveStandard,
+                        data: _lyricsOpen ? darkDockTheme : parentTheme,
+                        onEnd: () {
+                          if (!_lyricsOpen &&
+                              _lyricsBackdropActive &&
+                              mounted) {
+                            setState(() => _lyricsBackdropActive = false);
                           }
-                          _searchFocusNode.unfocus(
-                            disposition: UnfocusDisposition.scope,
-                          );
-                          _shellFocusScopeNode.requestFocus();
-                          setState(() {
-                            _section = section;
-                            _visitedSections.add(section);
-                          });
                         },
-                        onAuthTap: () => _handleAuthTap(auth),
+                        child: PlayerBar(
+                          isQueueOpen: queueVisible,
+                          isLyricsOpen: _lyricsOpen,
+                          keepOverlayBackdrop: _lyricsBackdropActive,
+                          onOpenLyrics: _lyricsOpen
+                              ? _toggleLyrics
+                              : _openLyrics,
+                          onToggleQueue: _toggleQueue,
+                        ),
                       ),
                     ),
-                  ),
-                  // Layer 3: Floating top Search + Utility capsules.
-                  Positioned(
-                    left: chromeLeft,
-                    right: topBarRight,
-                    top: margin,
-                    height: BiliBeatsLayout.capsuleHeight,
-                    child: ExcludeFocus(
-                      excluding: _lyricsOpen,
-                      child: _TopBar(
-                        controller: _searchController,
-                        focusNode: _searchFocusNode,
-                        tokens: tokens,
-                        l10n: l10n,
-                        onSearchSubmit: _submitSearch,
-                        onToggleTheme: prefsLoaded ? _toggleThemeMode : null,
-                        onToggleLocale: prefsLoaded ? _toggleLocale : null,
-                      ),
-                    ),
-                  ),
-                  // Layer 4: Floating right QueueDrawer island.
-                  Positioned(
-                    right: margin,
-                    top: topInset,
-                    bottom: bottomInset,
-                    child: ExcludeFocus(
-                      excluding: _lyricsOpen,
-                      child: IgnorePointer(
-                        ignoring: !_queueOpen,
+                    // Layer 7: Global floating toast banner above floating PlayerBar.
+                    Positioned(
+                      bottom: toastBottom,
+                      left: tokens.spaceLg,
+                      right: tokens.spaceLg,
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
                         child: AnimatedSwitcher(
                           duration: animMedium,
                           switchInCurve: tokens.curveStandard,
@@ -585,7 +813,7 @@ class _BiliBeatsShellState extends ConsumerState<BiliBeatsShell> {
                           transitionBuilder: (child, animation) {
                             return SlideTransition(
                               position: Tween<Offset>(
-                                begin: const Offset(0.18, 0),
+                                begin: const Offset(0, 0.25),
                                 end: Offset.zero,
                               ).animate(animation),
                               child: FadeTransition(
@@ -594,135 +822,26 @@ class _BiliBeatsShellState extends ConsumerState<BiliBeatsShell> {
                               ),
                             );
                           },
-                          child: _queueOpen
-                              ? QueueDrawer(
-                                  key: const ValueKey<String>(
-                                    'shell_queue_drawer_open',
-                                  ),
-                                  onClose: () =>
-                                      setState(() => _queueOpen = false),
+                          child: _activeToast == null
+                              ? const SizedBox.shrink(
+                                  key: ValueKey<String>('toast_empty'),
                                 )
-                              : const SizedBox.shrink(
+                              : _ToastBanner(
                                   key: ValueKey<String>(
-                                    'shell_queue_drawer_closed',
+                                    'toast_${_activeToast!.level.name}_${_activeToast!.code.name}_${_activeToast!.count ?? ''}_${_activeToast!.detail ?? ''}_${_activeToast!.message}',
                                   ),
+                                  event: _activeToast!,
+                                  tokens: tokens,
+                                  l10n: l10n,
+                                  onDismiss: _dismissToast,
                                 ),
                         ),
                       ),
                     ),
-                  ),
-                  // Layer 5: Full-bleed LyricsOverlay behind the always-accessible PlayerBar dock.
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      ignoring: !_lyricsOpen,
-                      child: AnimatedSwitcher(
-                        duration: animSlow,
-                        switchInCurve: tokens.curveEmphasized,
-                        switchOutCurve: tokens.curveStandard,
-                        transitionBuilder: (child, animation) {
-                          return SlideTransition(
-                            position: Tween<Offset>(
-                              begin: const Offset(0, 0.08),
-                              end: Offset.zero,
-                            ).animate(animation),
-                            child: FadeTransition(
-                              opacity: animation,
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: _lyricsOpen
-                            ? ColoredBox(
-                                key: const ValueKey<String>(
-                                  'shell_lyrics_overlay_open',
-                                ),
-                                color: tokens.bgCanvas,
-                                child:
-                                    widget.lyricsOverlayBuilder?.call(
-                                      context,
-                                      _closeLyrics,
-                                    ) ??
-                                    LyricsOverlay(
-                                      onClose: _closeLyrics,
-                                      bottomSafeInset: bottomInset,
-                                    ),
-                              )
-                            : const SizedBox.shrink(
-                                key: ValueKey<String>(
-                                  'shell_lyrics_overlay_closed',
-                                ),
-                              ),
-                      ),
-                    ),
-                  ),
-                  // Layer 6: Floating bottom PlayerBar dock (morphs to centered dark glass over LyricsOverlay).
-                  AnimatedPositioned(
-                    duration: animSlow,
-                    curve: tokens.curveEmphasized,
-                    left: _lyricsOpen ? 24.0 : chromeLeft,
-                    right: _lyricsOpen ? 24.0 : topBarRight,
-                    bottom: margin,
-                    height: BiliBeatsLayout.playerBarHeight,
-                    child: AnimatedTheme(
-                      duration: animSlow,
-                      curve: tokens.curveStandard,
-                      data: _lyricsOpen ? darkDockTheme : parentTheme,
-                      onEnd: () {
-                        if (!_lyricsOpen && _lyricsBackdropActive && mounted) {
-                          setState(() => _lyricsBackdropActive = false);
-                        }
-                      },
-                      child: PlayerBar(
-                        isQueueOpen: _queueOpen,
-                        isLyricsOpen: _lyricsOpen,
-                        keepOverlayBackdrop: _lyricsBackdropActive,
-                        onOpenLyrics: _lyricsOpen ? _toggleLyrics : _openLyrics,
-                        onToggleQueue: _toggleQueue,
-                      ),
-                    ),
-                  ),
-                  // Layer 7: Global floating toast banner above floating PlayerBar.
-                  Positioned(
-                    bottom: toastBottom,
-                    left: tokens.spaceLg,
-                    right: tokens.spaceLg,
-                    child: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: AnimatedSwitcher(
-                        duration: animMedium,
-                        switchInCurve: tokens.curveStandard,
-                        switchOutCurve: tokens.curveStandard,
-                        transitionBuilder: (child, animation) {
-                          return SlideTransition(
-                            position: Tween<Offset>(
-                              begin: const Offset(0, 0.25),
-                              end: Offset.zero,
-                            ).animate(animation),
-                            child: FadeTransition(
-                              opacity: animation,
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: _activeToast == null
-                            ? const SizedBox.shrink(
-                                key: ValueKey<String>('toast_empty'),
-                              )
-                            : _ToastBanner(
-                                key: ValueKey<String>(
-                                  'toast_${_activeToast!.level.name}_${_activeToast!.code.name}_${_activeToast!.count ?? ''}_${_activeToast!.detail ?? ''}_${_activeToast!.message}',
-                                ),
-                                event: _activeToast!,
-                                tokens: tokens,
-                                l10n: l10n,
-                                onDismiss: _dismissToast,
-                              ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -733,20 +852,131 @@ class _BiliBeatsShellState extends ConsumerState<BiliBeatsShell> {
 class _Sidebar extends StatelessWidget {
   const _Sidebar({
     required this.width,
+    required this.iconOnly,
     required this.activeSection,
-    required this.auth,
     required this.tokens,
     required this.l10n,
     required this.onSelectSection,
+  });
+
+  final double width;
+  final bool iconOnly;
+  final AppSection activeSection;
+  final BiliBeatsTokens tokens;
+  final AppLocalizations l10n;
+  final ValueChanged<AppSection> onSelectSection;
+
+  @override
+  Widget build(BuildContext context) {
+    final navItems = <Widget>[
+      for (final (section, icon, label) in [
+        (AppSection.discover, Icons.explore_rounded, l10n.navDiscover),
+        (AppSection.search, Icons.search_rounded, l10n.navSearch),
+        (AppSection.library, Icons.library_music_rounded, l10n.navLibrary),
+        (AppSection.profile, Icons.person_rounded, l10n.navProfile),
+        (AppSection.settings, Icons.settings_rounded, l10n.navSettings),
+      ])
+        Padding(
+          padding: const EdgeInsets.only(bottom: BiliBeatsSpacing.xs),
+          child: _NavTile(
+            key: BiliBeatsShell.navItemKey(section),
+            icon: icon,
+            label: label,
+            iconOnly: iconOnly,
+            selected: activeSection == section,
+            tokens: tokens,
+            onTap: () => onSelectSection(section),
+          ),
+        ),
+    ];
+    return BiliGlass(
+      variant: LiquidGlassVariant.island,
+      borderRadius: BorderRadius.circular(BiliBeatsLayout.islandRadius),
+      child: SizedBox(
+        width: width,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            SizedBox(
+              height: BiliBeatsLayout.capsuleHeight,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: iconOnly ? 0 : tokens.spaceLg,
+                ),
+                child: Row(
+                  mainAxisAlignment: iconOnly
+                      ? MainAxisAlignment.center
+                      : MainAxisAlignment.start,
+                  children: <Widget>[
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: tokens.accentSoft,
+                        borderRadius: BorderRadius.circular(tokens.radiusSm),
+                      ),
+                      child: Icon(
+                        Icons.graphic_eq_rounded,
+                        size: 17,
+                        color: tokens.accent,
+                      ),
+                    ),
+                    if (!iconOnly) const SizedBox(width: 10),
+                    if (!iconOnly)
+                      Flexible(
+                        child: Text(
+                          l10n.appTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                            color: tokens.textPrimary,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  tokens.spaceSm,
+                  tokens.spaceSm,
+                  tokens.spaceSm,
+                  0,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: navItems,
+                ),
+              ),
+            ),
+            SizedBox(height: tokens.spaceSm),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountDock extends StatelessWidget {
+  const _AccountDock({
+    required this.width,
+    required this.iconOnly,
+    required this.auth,
+    required this.tokens,
+    required this.l10n,
     required this.onAuthTap,
   });
 
   final double width;
-  final AppSection activeSection;
+  final bool iconOnly;
   final AuthStatus? auth;
   final BiliBeatsTokens tokens;
   final AppLocalizations l10n;
-  final ValueChanged<AppSection> onSelectSection;
   final VoidCallback? onAuthTap;
 
   @override
@@ -765,132 +995,42 @@ class _Sidebar extends StatelessWidget {
                     ? l10n.authUidLabel(auth!.uid!)
                     : l10n.profileLoggedIn)
               : l10n.loginButton);
+    final radius = BorderRadius.circular(BiliBeatsLayout.playerBarHeight / 2);
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return LiquidGlassSurface(
+    return BiliGlass(
       variant: LiquidGlassVariant.island,
-      borderRadius: BorderRadius.circular(BiliBeatsLayout.islandRadius),
+      frosted: true,
+      borderRadius: radius,
       child: SizedBox(
         width: width,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            SizedBox(
-              height: BiliBeatsLayout.topBarHeight,
+        height: BiliBeatsLayout.playerBarHeight,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Tooltip(
+            message: isLoggedIn ? displayName : l10n.loginButton,
+            child: InkWell(
+              key: BiliBeatsShell.authChipKey,
+              onTap: onAuthTap,
+              borderRadius: radius,
+              hoverColor: tokens.hoverOverlay,
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-                child: Row(
-                  children: <Widget>[
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: tokens.accent,
-                        borderRadius: BorderRadius.circular(tokens.radiusSm),
-                      ),
-                      child: const Icon(
-                        Icons.graphic_eq_rounded,
-                        size: 17,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        l10n.appTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.3,
-                          color: tokens.textPrimary,
+                padding: EdgeInsets.symmetric(
+                  horizontal: iconOnly ? 0 : tokens.spaceMd,
+                ),
+                child: iconOnly
+                    ? Center(
+                        child: ArtworkImage(
+                          url: isLoggedIn ? auth?.avatarUrl : null,
+                          size: 40,
+                          borderRadius: BiliBeatsRadii.pill,
+                          placeholderIcon: Icons.person_rounded,
                         ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SizedBox(height: tokens.spaceSm),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: tokens.spaceMd),
-              child: Column(
-                children: <Widget>[
-                  _NavTile(
-                    key: BiliBeatsShell.navItemKey(AppSection.discover),
-                    icon: Icons.explore_rounded,
-                    label: l10n.navDiscover,
-                    selected: activeSection == AppSection.discover,
-                    tokens: tokens,
-                    onTap: () => onSelectSection(AppSection.discover),
-                  ),
-                  const SizedBox(height: 2),
-                  _NavTile(
-                    key: BiliBeatsShell.navItemKey(AppSection.search),
-                    icon: Icons.search_rounded,
-                    label: l10n.navSearch,
-                    selected: activeSection == AppSection.search,
-                    tokens: tokens,
-                    onTap: () => onSelectSection(AppSection.search),
-                  ),
-                  const SizedBox(height: 2),
-                  _NavTile(
-                    key: BiliBeatsShell.navItemKey(AppSection.library),
-                    icon: Icons.library_music_rounded,
-                    label: l10n.navLibrary,
-                    selected: activeSection == AppSection.library,
-                    tokens: tokens,
-                    onTap: () => onSelectSection(AppSection.library),
-                  ),
-                  const SizedBox(height: 2),
-                  _NavTile(
-                    key: BiliBeatsShell.navItemKey(AppSection.profile),
-                    icon: Icons.person_rounded,
-                    label: l10n.navProfile,
-                    selected: activeSection == AppSection.profile,
-                    tokens: tokens,
-                    onTap: () => onSelectSection(AppSection.profile),
-                  ),
-                  const SizedBox(height: 2),
-                  _NavTile(
-                    key: BiliBeatsShell.navItemKey(AppSection.settings),
-                    icon: Icons.settings_rounded,
-                    label: l10n.navSettings,
-                    selected: activeSection == AppSection.settings,
-                    tokens: tokens,
-                    onTap: () => onSelectSection(AppSection.settings),
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            Divider(height: 1, color: tokens.hairline),
-            Padding(
-              padding: EdgeInsets.all(tokens.spaceMd),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: tokens.bgSurface.withValues(
-                    alpha: isDark ? 0.56 : 0.68,
-                  ),
-                  borderRadius: BorderRadius.circular(tokens.radiusMd),
-                  border: Border.all(color: tokens.hairline),
-                ),
-                child: Material(
-                  type: MaterialType.transparency,
-                  borderRadius: BorderRadius.circular(tokens.radiusMd),
-                  child: InkWell(
-                    key: BiliBeatsShell.authChipKey,
-                    onTap: onAuthTap,
-                    borderRadius: BorderRadius.circular(tokens.radiusMd),
-                    hoverColor: tokens.hoverOverlay,
-                    child: Padding(
-                      padding: EdgeInsets.all(tokens.spaceSm),
-                      child: Row(
+                      )
+                    : Row(
                         children: <Widget>[
                           ArtworkImage(
                             url: isLoggedIn ? auth?.avatarUrl : null,
-                            size: 32,
+                            size: 44,
                             borderRadius: BiliBeatsRadii.pill,
                             placeholderIcon: Icons.person_rounded,
                           ),
@@ -898,24 +1038,25 @@ class _Sidebar extends StatelessWidget {
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: <Widget>[
                                 Text(
                                   displayName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                     color: tokens.textPrimary,
                                   ),
                                 ),
+                                const SizedBox(height: 2),
                                 Text(
                                   subtitle,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     color: hasDegraded
                                         ? tokens.toastWarning
                                         : tokens.textSecondary,
@@ -936,12 +1077,9 @@ class _Sidebar extends StatelessWidget {
                             ),
                         ],
                       ),
-                    ),
-                  ),
-                ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -953,6 +1091,7 @@ class _NavTile extends StatelessWidget {
     super.key,
     required this.icon,
     required this.label,
+    required this.iconOnly,
     required this.selected,
     required this.tokens,
     required this.onTap,
@@ -960,61 +1099,72 @@ class _NavTile extends StatelessWidget {
 
   final IconData icon;
   final String label;
+  final bool iconOnly;
   final bool selected;
   final BiliBeatsTokens tokens;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: selected ? tokens.accentSoft : Colors.transparent,
-        borderRadius: BiliBeatsRadii.borderPill,
-        border: selected
-            ? Border.all(
-                color: tokens.glassSpecularTop.withValues(
-                  alpha: isDark ? 0.16 : 0.65,
-                ),
-                width: 1,
-              )
-            : null,
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        borderRadius: BiliBeatsRadii.borderPill,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BiliBeatsRadii.borderPill,
-          hoverColor: selected ? tokens.accentSoft : tokens.hoverOverlay,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              children: <Widget>[
-                Icon(
-                  icon,
-                  size: 19,
-                  color: selected ? tokens.accent : tokens.textSecondary,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: tokens.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(
+        BiliBeatsLayout.islandRadius - tokens.spaceSm,
       ),
     );
+    final button = Semantics(
+      selected: selected,
+      child: TextButton(
+        onPressed: onTap,
+        style:
+            TextButton.styleFrom(
+              minimumSize: const Size(0, BiliBeatsLayout.chromeControlHeight),
+              padding: EdgeInsets.symmetric(
+                horizontal: iconOnly ? 0 : tokens.spaceMd,
+                vertical: tokens.spaceSm,
+              ),
+              backgroundColor: selected
+                  ? tokens.accentSoft
+                  : Colors.transparent,
+              foregroundColor: tokens.textPrimary,
+              alignment: iconOnly ? Alignment.center : Alignment.centerLeft,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: shape,
+            ).copyWith(
+              side: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.focused)
+                    ? BorderSide(color: tokens.accent, width: 2)
+                    : BorderSide.none,
+              ),
+            ),
+        child: iconOnly
+            ? Icon(icon, size: 19, color: selected ? tokens.accent : null)
+            : Row(
+                children: <Widget>[
+                  Icon(
+                    icon,
+                    size: 19,
+                    color: selected ? tokens.accent : tokens.textSecondary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: tokens.textPrimary,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+    return iconOnly ? Tooltip(message: label, child: button) : button;
   }
 }
 
@@ -1025,6 +1175,8 @@ class _TopBar extends StatelessWidget {
     required this.tokens,
     required this.l10n,
     required this.onSearchSubmit,
+    required this.onClearSearch,
+    required this.hasSubmittedQuery,
     required this.onToggleTheme,
     required this.onToggleLocale,
   });
@@ -1034,6 +1186,8 @@ class _TopBar extends StatelessWidget {
   final BiliBeatsTokens tokens;
   final AppLocalizations l10n;
   final ValueChanged<String> onSearchSubmit;
+  final VoidCallback onClearSearch;
+  final bool hasSubmittedQuery;
   final VoidCallback? onToggleTheme;
   final VoidCallback? onToggleLocale;
 
@@ -1047,7 +1201,7 @@ class _TopBar extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
-              child: LiquidGlassSurface(
+              child: BiliGlass(
                 variant: LiquidGlassVariant.capsule,
                 borderRadius: BiliBeatsRadii.borderPill,
                 child: SizedBox(
@@ -1064,10 +1218,14 @@ class _TopBar extends StatelessWidget {
                       filled: false,
                       isDense: true,
                       hintText: l10n.searchPlaceholder,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                      hintStyle: TextStyle(color: tokens.textSecondary),
+                      contentPadding: const EdgeInsets.only(left: 4, right: 12),
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BiliBeatsRadii.borderPill,
+                        borderSide: BorderSide(color: tokens.accent, width: 2),
+                      ),
                       prefixIcon: Icon(
                         Icons.search_rounded,
                         size: 18,
@@ -1077,19 +1235,25 @@ class _TopBar extends StatelessWidget {
                         minWidth: 42,
                         minHeight: BiliBeatsLayout.capsuleHeight,
                       ),
-                      suffixIcon: controller.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: l10n.close,
-                              onPressed: controller.clear,
-                              iconSize: 16,
-                              constraints: const BoxConstraints.tightFor(
-                                width: 34,
-                                height: 34,
+                      suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: controller,
+                        builder: (context, value, _) =>
+                            value.text.isEmpty && !hasSubmittedQuery
+                            ? const SizedBox.shrink()
+                            : IconButton(
+                                key: BiliBeatsShell.searchClearKey,
+                                tooltip: l10n.clearSearch,
+                                onPressed: onClearSearch,
+                                iconSize: 16,
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 36,
+                                  height: 36,
+                                ),
+                                padding: EdgeInsets.zero,
+                                icon: const Icon(Icons.cancel_rounded),
                               ),
-                              padding: EdgeInsets.zero,
-                              icon: const Icon(Icons.close_rounded),
-                            ),
+                      ),
+                      suffixIconConstraints: const BoxConstraints(),
                     ),
                   ),
                 ),
@@ -1098,7 +1262,7 @@ class _TopBar extends StatelessWidget {
           ),
         ),
         SizedBox(width: tokens.spaceMd),
-        LiquidGlassSurface(
+        BiliGlass(
           variant: LiquidGlassVariant.capsule,
           borderRadius: BiliBeatsRadii.borderPill,
           padding: const EdgeInsets.symmetric(horizontal: 6),

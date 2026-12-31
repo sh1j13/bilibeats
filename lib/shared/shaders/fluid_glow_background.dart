@@ -4,13 +4,13 @@ import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 
-/// Default Apple Music-inspired dark ambient palette used when fewer than
+/// Default music-red ambient palette used when fewer than
 /// four colors are provided.
 const _defaultPalette = <Color>[
-  Color(0xFFFA2D48),
-  Color(0xFF5B2C82),
-  Color(0xFF193C6D),
-  Color(0xFF100E1B),
+  Color(0xFFE11D48),
+  Color(0xFF9B1432),
+  Color(0xFF4A0E1C),
+  Color(0xFF1C1C1E),
 ];
 
 /// GPU-accelerated 4-color organic mesh-gradient background powered by

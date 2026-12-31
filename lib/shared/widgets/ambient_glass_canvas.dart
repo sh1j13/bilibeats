@@ -31,15 +31,13 @@ class AmbientGlassCanvas extends ConsumerStatefulWidget {
 class AmbientGlassCanvasState extends ConsumerState<AmbientGlassCanvas>
     with SingleTickerProviderStateMixin {
   static const Duration _crossfadeDuration = Duration(milliseconds: 420);
-  static const Color _lightBase = Color(0xFFF4F5F8);
-  static const Color _darkBase = Color(0xFF0A0B0F);
   static const List<double> _lightBloomAlphas = <double>[
-    0.13,
-    0.10,
-    0.08,
-    0.09,
+    0.07,
+    0.055,
+    0.05,
+    0.055,
   ];
-  static const List<double> _darkBloomAlphas = <double>[0.25, 0.21, 0.18, 0.20];
+  static const List<double> _darkBloomAlphas = <double>[0.16, 0.13, 0.11, 0.12];
 
   late final AnimationController _controller;
   bool _initialized = false;
@@ -50,10 +48,11 @@ class AmbientGlassCanvasState extends ConsumerState<AmbientGlassCanvas>
   Brightness _brightness = Brightness.light;
   BiliBeatsTokens _tokens = BiliBeatsTokens.light;
   String _motionMode = 'standard';
+  bool _systemReducesMotion = false;
   String? _rawCoverUrl;
 
-  Color _fromBase = _lightBase;
-  Color _toBase = _lightBase;
+  Color _fromBase = BiliBeatsTokens.light.bgCanvas;
+  Color _toBase = BiliBeatsTokens.light.bgCanvas;
   List<Color> _fromPalette = const <Color>[];
   List<Color> _toPalette = const <Color>[];
 
@@ -82,15 +81,19 @@ class AmbientGlassCanvasState extends ConsumerState<AmbientGlassCanvas>
     final themeChanged =
         !_initialized ||
         nextBrightness != _brightness ||
-        tokens.accent != _tokens.accent;
+        tokens.accent != _tokens.accent ||
+        tokens.bgCanvas != _tokens.bgCanvas;
     _brightness = nextBrightness;
     _tokens = tokens;
+    final nextReducesMotion = MediaQuery.disableAnimationsOf(context);
+    final motionChanged = nextReducesMotion != _systemReducesMotion;
+    _systemReducesMotion = nextReducesMotion;
 
     if (!_initialized) {
       _initialized = true;
       _rawCoverUrl = _readCurrentCoverUrl();
       _motionMode = _readMotionMode();
-      final base = _baseFor(_brightness);
+      final base = _tokens.bgCanvas;
       final target = _resolveTargetPalette();
       _fromBase = base;
       _toBase = base;
@@ -101,8 +104,8 @@ class AmbientGlassCanvasState extends ConsumerState<AmbientGlassCanvas>
       return;
     }
 
-    if (themeChanged) {
-      _applyTarget(animate: _motionMode == 'immersive');
+    if (themeChanged || motionChanged) {
+      _applyTarget(animate: _motionMode == 'immersive' && !motionChanged);
     }
   }
 
@@ -143,20 +146,16 @@ class AmbientGlassCanvasState extends ConsumerState<AmbientGlassCanvas>
         .toLowerCase();
   }
 
-  static Color _baseFor(Brightness brightness) {
-    return brightness == Brightness.dark ? _darkBase : _lightBase;
-  }
-
   static List<Color> _themeWashPalette(
     BiliBeatsTokens tokens, {
     required bool isDark,
   }) {
-    final accentHsl = HSLColor.fromColor(tokens.accent);
+    final accent = HSLColor.fromColor(tokens.accent);
     final raw = <Color>[
-      tokens.accent,
-      accentHsl.withHue((accentHsl.hue + 38.0) % 360.0).toColor(),
-      accentHsl.withHue((accentHsl.hue + 326.0) % 360.0).toColor(),
-      accentHsl.withHue((accentHsl.hue + 190.0) % 360.0).toColor(),
+      accent.withSaturation(0.18).toColor(),
+      accent.withHue((accent.hue + 15) % 360).withSaturation(0.14).toColor(),
+      accent.withHue((accent.hue + 338) % 360).withSaturation(0.12).toColor(),
+      accent.withSaturation(0.08).toColor(),
     ];
     return _tintPalette(raw, isDark: isDark);
   }
@@ -167,7 +166,7 @@ class AmbientGlassCanvasState extends ConsumerState<AmbientGlassCanvas>
   }) {
     final alphas = isDark ? _darkBloomAlphas : _lightBloomAlphas;
     final colors = rawColors.isEmpty
-        ? const <Color>[Color(0xFFFA2D48)]
+        ? const <Color>[Color(0xFF8E8E93)]
         : rawColors;
     return List<Color>.generate(4, (index) {
       final source = colors[index % colors.length];
@@ -176,7 +175,7 @@ class AmbientGlassCanvasState extends ConsumerState<AmbientGlassCanvas>
       final Color tinted;
       if (isDark) {
         final sat = isChromatic
-            ? hsl.saturation.clamp(0.42, 0.76)
+            ? hsl.saturation.clamp(0.12, 0.40)
             : hsl.saturation.clamp(0.0, 0.10);
         final light = isChromatic
             ? hsl.lightness.clamp(0.28, 0.44)
@@ -184,7 +183,7 @@ class AmbientGlassCanvasState extends ConsumerState<AmbientGlassCanvas>
         tinted = HSLColor.fromAHSL(1.0, hsl.hue, sat, light).toColor();
       } else {
         final sat = isChromatic
-            ? hsl.saturation.clamp(0.45, 0.72)
+            ? hsl.saturation.clamp(0.12, 0.36)
             : hsl.saturation.clamp(0.0, 0.08);
         final light = isChromatic
             ? hsl.lightness.clamp(0.62, 0.78)
@@ -228,7 +227,7 @@ class AmbientGlassCanvasState extends ConsumerState<AmbientGlassCanvas>
   }
 
   void _applyTarget({required bool animate}) {
-    final nextBase = _baseFor(_brightness);
+    final nextBase = _tokens.bgCanvas;
     final nextPalette = _resolveTargetPalette();
     final unchanged =
         nextBase == _toBase && _palettesEqual(nextPalette, _toPalette);
@@ -240,7 +239,7 @@ class AmbientGlassCanvasState extends ConsumerState<AmbientGlassCanvas>
       return;
     }
 
-    if (animate) {
+    if (animate && !_systemReducesMotion) {
       final t = Curves.easeOutCubic.transform(
         _controller.value.clamp(0.0, 1.0),
       );

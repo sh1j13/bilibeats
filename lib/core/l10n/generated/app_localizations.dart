@@ -137,6 +137,12 @@ abstract class AppLocalizations {
   /// **'搜索歌曲、歌手或粘贴 BV 号'**
   String get searchPlaceholder;
 
+  /// No description provided for @clearSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除搜索'**
+  String get clearSearch;
+
   /// No description provided for @themeToggleTooltip.
   ///
   /// In zh, this message translates to:
@@ -389,6 +395,18 @@ abstract class AppLocalizations {
   /// **'清空'**
   String get queueClear;
 
+  /// No description provided for @queueClearTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空播放队列？'**
+  String get queueClearTitle;
+
+  /// No description provided for @queueClearMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'队列中的曲目将全部移除，资料库和歌单不受影响。'**
+  String get queueClearMessage;
+
   /// No description provided for @queueRemoveItem.
   ///
   /// In zh, this message translates to:
@@ -448,6 +466,54 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'直达视频'**
   String get searchDirectLabel;
+
+  /// No description provided for @searchVersionOriginal.
+  ///
+  /// In zh, this message translates to:
+  /// **'原唱'**
+  String get searchVersionOriginal;
+
+  /// No description provided for @searchVersionCover.
+  ///
+  /// In zh, this message translates to:
+  /// **'翻唱'**
+  String get searchVersionCover;
+
+  /// No description provided for @searchVersionLive.
+  ///
+  /// In zh, this message translates to:
+  /// **'现场版'**
+  String get searchVersionLive;
+
+  /// No description provided for @searchVersionInstrumental.
+  ///
+  /// In zh, this message translates to:
+  /// **'纯音乐'**
+  String get searchVersionInstrumental;
+
+  /// No description provided for @searchVersionAccompaniment.
+  ///
+  /// In zh, this message translates to:
+  /// **'伴奏'**
+  String get searchVersionAccompaniment;
+
+  /// No description provided for @searchVersionPiano.
+  ///
+  /// In zh, this message translates to:
+  /// **'钢琴'**
+  String get searchVersionPiano;
+
+  /// No description provided for @searchVersionFingerstyle.
+  ///
+  /// In zh, this message translates to:
+  /// **'指弹'**
+  String get searchVersionFingerstyle;
+
+  /// No description provided for @searchVersionRemix.
+  ///
+  /// In zh, this message translates to:
+  /// **'混音'**
+  String get searchVersionRemix;
 
   /// No description provided for @searchPartCount.
   ///
@@ -1696,48 +1762,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'来源：{source}'**
   String lyricsSourceLabel(String source);
-
-  /// No description provided for @lyricsOffsetLabel.
-  ///
-  /// In zh, this message translates to:
-  /// **'时间偏移'**
-  String get lyricsOffsetLabel;
-
-  /// No description provided for @lyricsOffsetValue.
-  ///
-  /// In zh, this message translates to:
-  /// **'{value} ms'**
-  String lyricsOffsetValue(String value);
-
-  /// No description provided for @lyricsOffsetDecrease.
-  ///
-  /// In zh, this message translates to:
-  /// **'-200ms'**
-  String get lyricsOffsetDecrease;
-
-  /// No description provided for @lyricsOffsetIncrease.
-  ///
-  /// In zh, this message translates to:
-  /// **'+200ms'**
-  String get lyricsOffsetIncrease;
-
-  /// No description provided for @lyricsOffsetDecreaseTooltip.
-  ///
-  /// In zh, this message translates to:
-  /// **'延后 200 毫秒'**
-  String get lyricsOffsetDecreaseTooltip;
-
-  /// No description provided for @lyricsOffsetIncreaseTooltip.
-  ///
-  /// In zh, this message translates to:
-  /// **'提前 200 毫秒'**
-  String get lyricsOffsetIncreaseTooltip;
-
-  /// No description provided for @lyricsOffsetResetTooltip.
-  ///
-  /// In zh, this message translates to:
-  /// **'重置偏移为 0 毫秒'**
-  String get lyricsOffsetResetTooltip;
 
   /// No description provided for @lyricsNoTrack.
   ///

@@ -478,11 +478,16 @@ void main() {
       );
 
       // Content stage spans full window height right of floating sidebar and injects insets.
-      final probeRect = tester.getRect(find.byKey(const ValueKey('probe_stage')));
-      expect(probeRect.left, BiliBeatsLayout.sidebarWidth + BiliBeatsLayout.islandMargin);
+      final probeRect = tester.getRect(
+        find.byKey(const ValueKey('probe_stage')),
+      );
+      expect(
+        probeRect.left,
+        BiliBeatsLayout.sidebarWidth + BiliBeatsLayout.islandMargin,
+      );
       expect(probeRect.top, 0);
       expect(probeRect.bottom, 800);
-      expect(probeRect.right, 1280);
+      expect(probeRect.right, 1280 - BiliBeatsLayout.sideGutter);
       expect(find.text('insets:68.0:100.0'), findsOneWidget);
 
       // Floating sidebar island.
@@ -499,13 +504,30 @@ void main() {
       );
       expect(
         tester.getRect(sidebarGlass),
-        const Rect.fromLTWH(12, 12, BiliBeatsLayout.sidebarWidth, 776),
+        const Rect.fromLTWH(
+          12,
+          12,
+          BiliBeatsLayout.sidebarWidth,
+          800 - 12 - (12 + BiliBeatsLayout.playerBarHeight + 12),
+        ),
       );
+      final accountRect = tester.getRect(
+        find.byKey(BiliBeatsShell.authChipKey),
+      );
+      expect(accountRect.left, 12 + BiliBeatsLayout.accountDockInset);
+      expect(
+        accountRect.width,
+        BiliBeatsLayout.sidebarWidth - BiliBeatsLayout.accountDockInset * 2,
+      );
+      expect(accountRect.height, BiliBeatsLayout.playerBarHeight);
+      expect(accountRect.bottom, 800 - BiliBeatsLayout.islandMargin);
       // Standard motion mode keeps live BackdropFilter blur enabled.
       expect(find.byType(BackdropFilter), findsWidgets);
 
       // Active nav item uses textPrimary label + accent icon for crisp contrast.
-      final discoverNav = find.byKey(BiliBeatsShell.navItemKey(AppSection.discover));
+      final discoverNav = find.byKey(
+        BiliBeatsShell.navItemKey(AppSection.discover),
+      );
       final discoverText = tester.widget<Text>(
         find.descendant(of: discoverNav, matching: find.byType(Text)),
       );
@@ -543,10 +565,15 @@ void main() {
       );
       final searchRect = tester.getRect(searchCapsule);
       final utilityRect = tester.getRect(utilityCapsule);
-      expect(searchRect.left, BiliBeatsLayout.sidebarWidth + 24);
+      expect(
+        searchRect.left,
+        BiliBeatsLayout.sidebarWidth +
+            BiliBeatsLayout.islandMargin +
+            BiliBeatsLayout.sideGutter,
+      );
       expect(searchRect.top, 12);
       expect(searchRect.height, BiliBeatsLayout.capsuleHeight);
-      expect(utilityRect.right, 1280 - 16);
+      expect(utilityRect.right, 1280 - BiliBeatsLayout.sideGutter);
       expect(utilityRect.top, 12);
       expect(utilityRect.height, BiliBeatsLayout.capsuleHeight);
 
@@ -556,24 +583,31 @@ void main() {
       expect(
         playerBarRect,
         const Rect.fromLTWH(
-          BiliBeatsLayout.sidebarWidth + 24,
+          BiliBeatsLayout.sidebarWidth +
+              BiliBeatsLayout.islandMargin +
+              BiliBeatsLayout.sideGutter,
           800 - 12 - BiliBeatsLayout.playerBarHeight,
-          1280 - (BiliBeatsLayout.sidebarWidth + 24) - 16,
+          1280 -
+              (BiliBeatsLayout.sidebarWidth +
+                  BiliBeatsLayout.islandMargin +
+                  BiliBeatsLayout.sideGutter) -
+              BiliBeatsLayout.playerRightInset,
           BiliBeatsLayout.playerBarHeight,
         ),
       );
+      expect(accountRect.top, playerBarRect.top);
+      expect(accountRect.bottom, playerBarRect.bottom);
       final playerBarGlass = find.descendant(
         of: playerBarFinder,
         matching: find.byType(LiquidGlassSurface),
       );
       expect(playerBarGlass, findsOneWidget);
-      final playerGlassWidget = tester.widget<LiquidGlassSurface>(playerBarGlass);
+      final playerGlassWidget = tester.widget<LiquidGlassSurface>(
+        playerBarGlass,
+      );
       expect(playerGlassWidget.variant, LiquidGlassVariant.island);
       expect(playerGlassWidget.useBackdropGroup, isTrue);
-      expect(
-        playerGlassWidget.borderRadius,
-        BorderRadius.circular(BiliBeatsLayout.dockRadius),
-      );
+      expect(playerGlassWidget.borderRadius, BiliBeatsRadii.borderPill);
 
       // Floating right QueueDrawer sits cleanly between top capsule and PlayerBar.
       await tester.tap(find.byKey(PlayerBar.queueButtonKey));
@@ -584,8 +618,18 @@ void main() {
       final queueRect = tester.getRect(queueDrawerFinder);
       expect(queueRect.top, 68);
       expect(queueRect.bottom, 700);
-      expect(queueRect.right, 1280 - 12);
-      expect(queueRect.width, BiliBeatsLayout.queueDrawerWidth);
+      expect(queueRect.right, 1280 - BiliBeatsLayout.playerRightInset);
+      expect(
+        queueRect.width,
+        closeTo(
+          BiliBeatsLayout.queueDrawerWidthFor(
+            windowWidth: 1280,
+            sidebarWidth: BiliBeatsLayout.sidebarWidth,
+          ),
+          0.01,
+        ),
+      );
+      expect(queueRect.right, playerBarRect.right);
       expect(queueRect.top > utilityRect.bottom, isTrue);
       expect(queueRect.bottom < playerBarRect.top, isTrue);
 
@@ -619,7 +663,10 @@ void main() {
         ),
       );
       expect(toastMaterial, findsOneWidget);
-      expect(tester.getRect(toastMaterial).bottom, lessThanOrEqualTo(800 - 108));
+      expect(
+        tester.getRect(toastMaterial).bottom,
+        lessThanOrEqualTo(800 - 108),
+      );
       final toastCloseRect = tester.getRect(
         find.byKey(BiliBeatsShell.toastCloseKey),
       );
@@ -746,11 +793,11 @@ void main() {
         const Rect.fromLTWH(0, 0, 1280, 800),
       );
 
-      // PlayerBar morphs symmetrically to left=24, right=1280-24, darkOverlay, standalone blur, dark Theme.
+      // Lyrics controls stay centered and don't span the full window on wide displays.
       final playerBarFinder = find.byType(PlayerBar);
       final morphRect = tester.getRect(playerBarFinder);
-      expect(morphRect.left, 24);
-      expect(morphRect.right, 1280 - 24);
+      expect(morphRect.center.dx, 1280 / 2);
+      expect(morphRect.width, BiliBeatsLayout.lyricsDockMaxWidth);
       expect(morphRect.bottom, 800 - 12);
       expect(morphRect.height, BiliBeatsLayout.playerBarHeight);
 
@@ -802,13 +849,21 @@ void main() {
       final midCloseMute = tester.widget<IconButton>(
         find.byKey(PlayerBar.muteButtonKey),
       );
-      expect(midCloseMute.style?.foregroundColor?.resolve(const <WidgetState>{}), isNotNull);
+      expect(
+        midCloseMute.style?.foregroundColor?.resolve(const <WidgetState>{}),
+        isNotNull,
+      );
 
       // Once LyricsOverlay settles closed, island styling, grouped blur, Light theme, and geometry restore.
       await tester.pumpAndSettle();
       final restoredRect = tester.getRect(playerBarFinder);
-      expect(restoredRect.left, BiliBeatsLayout.sidebarWidth + 24);
-      expect(restoredRect.right, 1280 - 16);
+      expect(
+        restoredRect.left,
+        BiliBeatsLayout.sidebarWidth +
+            BiliBeatsLayout.islandMargin +
+            BiliBeatsLayout.sideGutter,
+      );
+      expect(restoredRect.right, 1280 - BiliBeatsLayout.playerRightInset);
       final restoredGlass = tester.widget<LiquidGlassSurface>(
         find.descendant(
           of: playerBarFinder,
@@ -817,7 +872,10 @@ void main() {
       );
       expect(restoredGlass.variant, LiquidGlassVariant.island);
       expect(restoredGlass.useBackdropGroup, isTrue);
-      expect(Theme.of(tester.element(playerBarFinder)).brightness, Brightness.light);
+      expect(
+        Theme.of(tester.element(playerBarFinder)).brightness,
+        Brightness.light,
+      );
 
       _expectNoFlutterErrors(tester);
     },
@@ -837,10 +895,7 @@ void main() {
           locale: const Locale('en'),
           child: const Scaffold(
             body: Center(
-              child: SizedBox(
-                width: 724,
-                child: PlayerBar(isLyricsOpen: true),
-              ),
+              child: SizedBox(width: 724, child: PlayerBar(isLyricsOpen: true)),
             ),
           ),
         ),
@@ -855,7 +910,8 @@ void main() {
         BiliBeatsTokens.dark.textSecondary,
       );
       expect(
-        Theme.of(tester.element(find.byKey(PlayerBar.seekSliderKey))).brightness,
+        Theme.of(tester.element(find.byKey(PlayerBar.seekSliderKey)))
+            .brightness,
         Brightness.dark,
       );
       expect(
@@ -872,29 +928,30 @@ void main() {
     (tester) async {
       await _setSurfaceSize(tester, const Size(960, 640));
 
-      for (final scenario in const <(String, ThemeMode, bool, BiliBeatsTokens, Color)>[
-        (
-          'light',
-          ThemeMode.light,
-          false,
-          BiliBeatsTokens.light,
-          Color(0xFFF4F5F8),
-        ),
-        (
-          'dark',
-          ThemeMode.dark,
-          false,
-          BiliBeatsTokens.dark,
-          Color(0xFF0A0B0F),
-        ),
-        (
-          'lyrics dark overlay under light theme',
-          ThemeMode.light,
-          true,
-          BiliBeatsTokens.dark,
-          Color(0xFF0A0B0F),
-        ),
-      ]) {
+      for (final scenario
+          in <(String, ThemeMode, bool, BiliBeatsTokens, Color)>[
+            (
+              'light',
+              ThemeMode.light,
+              false,
+              BiliBeatsTokens.light,
+              BiliBeatsTokens.light.bgCanvas,
+            ),
+            (
+              'dark',
+              ThemeMode.dark,
+              false,
+              BiliBeatsTokens.dark,
+              BiliBeatsTokens.dark.bgCanvas,
+            ),
+            (
+              'lyrics dark overlay under light theme',
+              ThemeMode.light,
+              true,
+              BiliBeatsTokens.dark,
+              BiliBeatsTokens.dark.bgCanvas,
+            ),
+          ]) {
         final (label, themeMode, isLyricsOpen, tokens, canvas) = scenario;
         final api = _FakeBridgeApi(queueItems: <Track>[_sampleTrack(1)]);
         addTearDown(api.close);
@@ -943,8 +1000,7 @@ void main() {
           reason: 'Total timestamp color mismatch in $label',
         );
 
-        final surfaceFill =
-            isLyricsOpen ? tokens.glassFillSubtle : tokens.glassFill;
+        final surfaceFill = tokens.playerBarFill;
         final restingBg = Color.alphaBlend(surfaceFill, canvas);
         final restingRatio = _contrastRatio(tokens.textSecondary, restingBg);
         expect(
@@ -985,10 +1041,7 @@ void main() {
                 builder: (context) {
                   resolvedInsets = BiliBeatsShellInsets.of(context);
                   return const Center(
-                    child: SizedBox(
-                      width: 724,
-                      child: PlayerBar(),
-                    ),
+                    child: SizedBox(width: 724, child: PlayerBar()),
                   );
                 },
               ),
@@ -997,10 +1050,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(resolvedInsets, EdgeInsets.zero);
-        expect(
-          tester.getSize(find.byType(PlayerBar)).width,
-          724,
-        );
+        expect(tester.getSize(find.byType(PlayerBar)).width, 724);
         _expectNoFlutterErrors(tester);
       }
     },
@@ -1091,10 +1141,7 @@ void main() {
       addTearDown(api.close);
 
       await tester.pumpWidget(
-        _buildTestApp(
-          api: api,
-          child: const BiliBeatsShell(),
-        ),
+        _buildTestApp(api: api, child: const BiliBeatsShell()),
       );
       await tester.pumpAndSettle();
 
@@ -1134,9 +1181,13 @@ void main() {
       );
 
       // Library: tab bar clears top capsule; last liked track scrolls above PlayerBar.
-      await tester.tap(find.byKey(BiliBeatsShell.navItemKey(AppSection.library)));
+      await tester.tap(
+        find.byKey(BiliBeatsShell.navItemKey(AppSection.library)),
+      );
       await tester.pumpAndSettle();
-      final libraryTabRect = tester.getRect(find.byKey(LibraryPage.likedTabKey));
+      final libraryTabRect = tester.getRect(
+        find.byKey(LibraryPage.likedTabKey),
+      );
       expect(libraryTabRect.top, greaterThanOrEqualTo(topCapsuleBottom));
 
       final lastLibraryTrack = find.byKey(
@@ -1165,7 +1216,9 @@ void main() {
       );
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
-      final searchModeRect = tester.getRect(find.byKey(SearchPage.videosTabKey));
+      final searchModeRect = tester.getRect(
+        find.byKey(SearchPage.videosTabKey),
+      );
       expect(searchModeRect.top, greaterThanOrEqualTo(topCapsuleBottom));
 
       final lastSearchRow = find.byKey(
@@ -1188,7 +1241,9 @@ void main() {
       );
 
       // Profile: refresh button clears top capsule; last rank row scrolls above PlayerBar.
-      await tester.tap(find.byKey(BiliBeatsShell.navItemKey(AppSection.profile)));
+      await tester.tap(
+        find.byKey(BiliBeatsShell.navItemKey(AppSection.profile)),
+      );
       await tester.pumpAndSettle();
       final profileRefreshRect = tester.getRect(
         find.byKey(ProfilePage.refreshButtonKey),
@@ -1213,7 +1268,9 @@ void main() {
       );
 
       // Settings: header clears top capsule, and final About card scrolls above PlayerBar.
-      await tester.tap(find.byKey(BiliBeatsShell.navItemKey(AppSection.settings)));
+      await tester.tap(
+        find.byKey(BiliBeatsShell.navItemKey(AppSection.settings)),
+      );
       await tester.pumpAndSettle();
       final l10n = AppLocalizations.of(
         tester.element(find.byType(SettingsPage)),
@@ -1245,14 +1302,100 @@ void main() {
     },
   );
 
+  testWidgets(
+    'the queue reserves space in a wide window and dismisses in a narrow one',
+    (tester) async {
+      final api = _FakeBridgeApi();
+      addTearDown(api.close);
+      await _setSurfaceSize(tester, const Size(1280, 800));
+      const stageKey = ValueKey('adaptive_queue_stage');
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          api: api,
+          child: BiliBeatsShell(
+            discoverBuilder: (_) => const SizedBox.expand(key: stageKey),
+            lyricsOverlayBuilder: (_, _) =>
+                const SizedBox.expand(key: ValueKey('adaptive_queue_lyrics')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(PlayerBar.queueButtonKey));
+      await tester.pumpAndSettle();
+      final queue = find.byType(QueueDrawer);
+      final stage = find.byKey(stageKey);
+      expect(tester.getRect(stage).right, lessThan(tester.getRect(queue).left));
+
+      await tester.tap(find.byKey(PlayerBar.lyricsButtonKey));
+      await tester.pumpAndSettle();
+      final lyrics = find.byKey(const ValueKey('adaptive_queue_lyrics'));
+      expect(lyrics, findsOneWidget);
+      await tester.tap(find.byKey(PlayerBar.queueButtonKey));
+      await tester.pumpAndSettle();
+      expect(lyrics, findsNothing);
+      expect(queue.hitTestable(), findsOneWidget);
+
+      await _setSurfaceSize(tester, const Size(800, 600));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(stage).right, 800 - BiliBeatsLayout.sideGutter);
+      expect(
+        tester.getRect(stage).left,
+        BiliBeatsLayout.iconRailWidth + BiliBeatsLayout.islandMargin,
+      );
+      await tester.tapAt(Offset(tester.getRect(stage).left + 24, 200));
+      await tester.pumpAndSettle();
+      expect(queue, findsNothing);
+      _expectNoFlutterErrors(tester);
+    },
+  );
+
+  testWidgets('clearing search resets the results and keeps keyboard focus', (
+    tester,
+  ) async {
+    final api = _FakeBridgeApi();
+    addTearDown(api.close);
+    await _setSurfaceSize(tester, const Size(800, 600));
+    await tester.pumpWidget(
+      _buildTestApp(
+        api: api,
+        child: BiliBeatsShell(
+          searchBuilder: (_, query) => Center(child: Text('query:$query')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(BiliBeatsShell.navItemKey(AppSection.search)));
+    await tester.pumpAndSettle();
+
+    final field = find.byKey(BiliBeatsShell.searchFieldKey);
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+    await tester.enterText(field, 'album');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text('query:album'), findsOneWidget);
+
+    await tester.tap(find.byKey(BiliBeatsShell.searchClearKey));
+    await tester.pumpAndSettle();
+    expect(find.text('query:'), findsOneWidget);
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+  });
+
   for (final size in const <Size>[Size(960, 640), Size(1280, 800)]) {
     for (final localeCode in const <String>['zh', 'en']) {
-      for (final themeMode in const <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
+      for (final themeMode in const <ThemeMode>[
+        ThemeMode.light,
+        ThemeMode.dark,
+      ]) {
         testWidgets(
           'zero overflow across all 5 tabs and open QueueDrawer at ${size.width.toInt()}x${size.height.toInt()} ($localeCode, ${themeMode.name})',
           (tester) async {
             await _setSurfaceSize(tester, size);
-            final sampleList = List<Track>.generate(6, (i) => _sampleTrack(i + 1));
+            final sampleList = List<Track>.generate(
+              6,
+              (i) => _sampleTrack(i + 1),
+            );
             final api = _FakeBridgeApi(
               prefs: AppPreferences(
                 themeMode: themeMode == ThemeMode.dark ? 'dark' : 'light',

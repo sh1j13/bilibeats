@@ -10,6 +10,7 @@ class ArtworkImage extends StatelessWidget {
   const ArtworkImage({
     super.key,
     required this.url,
+    this.fallbackUrl,
     required this.size,
     this.borderRadius = 8,
     this.fit = BoxFit.cover,
@@ -28,13 +29,17 @@ class ArtworkImage extends StatelessWidget {
       'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 
-  /// Default HTTP headers attached to every [NetworkImage] request.
+  /// Default HTTP headers attached to Bilibili image requests.
   static const Map<String, String> defaultHeaders = <String, String>{
     'Referer': bilibiliReferer,
     'User-Agent': bilibiliUserAgent,
   };
 
+  static Map<String, String>? headersFor(String imageUrl) =>
+      Uri.tryParse(imageUrl)?.host == 'y.gtimg.cn' ? null : defaultHeaders;
+
   final String? url;
+  final String? fallbackUrl;
   final double size;
   final double borderRadius;
   final BoxFit fit;
@@ -93,6 +98,27 @@ class ArtworkImage extends StatelessWidget {
         ? rawCacheWidth.round().clamp(64, 1024)
         : 256;
 
+    final alternate = _normalizeUrl(fallbackUrl);
+
+    Widget networkArtwork(String imageUrl, {String? fallback}) {
+      return Image.network(
+        imageUrl,
+        width: size,
+        height: size,
+        cacheWidth: cacheWidth,
+        fit: fit,
+        gaplessPlayback: true,
+        headers: headersFor(imageUrl),
+        loadingBuilder: (context, child, loadingProgress) =>
+            loadingProgress == null ? child : _buildPlaceholder(context),
+        errorBuilder: (context, error, stackTrace) {
+          return fallback == null || fallback == imageUrl
+              ? _buildPlaceholder(context)
+              : networkArtwork(fallback);
+        },
+      );
+    }
+
     Widget content;
     if (override != null) {
       content = Image(
@@ -101,27 +127,14 @@ class ArtworkImage extends StatelessWidget {
         height: size,
         fit: fit,
         gaplessPlayback: true,
-        errorBuilder: (context, error, stackTrace) => _buildPlaceholder(context),
+        errorBuilder: (context, error, stackTrace) =>
+            _buildPlaceholder(context),
       );
-    } else if (normalizedUrl == null) {
-      content = _buildPlaceholder(context);
     } else {
-      content = Image.network(
-        normalizedUrl,
-        width: size,
-        height: size,
-        cacheWidth: cacheWidth,
-        fit: fit,
-        gaplessPlayback: true,
-        headers: defaultHeaders,
-        loadingBuilder: (context, child, loadingProgress) {
-          if (loadingProgress == null) {
-            return child;
-          }
-          return _buildPlaceholder(context);
-        },
-        errorBuilder: (context, error, stackTrace) => _buildPlaceholder(context),
-      );
+      final primary = normalizedUrl ?? alternate;
+      content = primary == null
+          ? _buildPlaceholder(context)
+          : networkArtwork(primary, fallback: alternate);
     }
 
     return SizedBox(
@@ -132,10 +145,7 @@ class ArtworkImage extends StatelessWidget {
           borderRadius: radius,
           border: Border.all(color: tokens.hairline, width: 0.75),
         ),
-        child: ClipRRect(
-          borderRadius: radius,
-          child: content,
-        ),
+        child: ClipRRect(borderRadius: radius, child: content),
       ),
     );
   }

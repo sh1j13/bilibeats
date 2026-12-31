@@ -8,6 +8,7 @@ import 'package:bilibeats/core/bridge/frb_generated.dart';
 import 'package:bilibeats/core/l10n/generated/app_localizations.dart';
 import 'package:bilibeats/core/theme/app_theme.dart';
 import 'package:bilibeats/features/search/search_page.dart';
+import 'package:bilibeats/shared/widgets/song_title_line.dart';
 import 'package:bilibeats/shared/widgets/track_row.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -539,7 +540,7 @@ void main() {
         await tester.tap(
           find.descendant(
             of: find.byKey(const ValueKey('row_idle')),
-            matching: find.text(track.title),
+            matching: find.byType(SongTitleLine),
           ),
         );
         await tester.pump();

@@ -8,12 +8,14 @@ import '../../core/bridge/app_providers.dart';
 import '../../core/bridge/bridge_session.dart';
 import '../../core/design_system/tokens.dart';
 import '../../core/l10n/generated/app_localizations.dart';
+import '../../shared/music/song_display.dart';
 import '../../shared/utils/formatters.dart';
 import '../../shared/utils/local_toast.dart';
 import '../../shared/widgets/add_to_playlist_dialog.dart';
 import '../../shared/widgets/artwork_image.dart';
 import '../../shared/widgets/shell_insets.dart';
 import '../../shared/widgets/track_row.dart';
+import '../../shared/widgets/song_title_line.dart';
 
 /// Apple Music–inspired Discover destination featuring an Infinite Roaming hero
 /// banner, Hot Charts ranking list, and paginated Music Region picks.
@@ -233,8 +235,8 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
         ? trackIdKey(currentTrack.id)
         : null;
 
-    final toplistTracks = toplistAsync.value;
-    final regionTracks = regionAsync.value;
+    final toplistTracks = toplistAsync.value?.where(isSingleSongCandidate).toList();
+    final regionTracks = regionAsync.value?.where(isSingleSongCandidate).toList();
     final regionHasMore = regionNotifier.hasMore;
     final isRegionLoadingMore =
         _isLoadingMoreRegion || regionNotifier.isLoadingMore;
@@ -517,7 +519,7 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
       ];
     }
 
-    if (tracks.isEmpty) {
+    if (tracks.isEmpty && !hasMore) {
       return <Widget>[
         SliverPadding(
           padding: EdgeInsets.fromLTRB(
@@ -748,22 +750,17 @@ class _RoamingHeroBanner extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: <Color>[
             Color.alphaBlend(
-              tokens.accent.withValues(alpha: 0.16),
+              tokens.accent.withValues(alpha: 0.08),
               tokens.bgElevated,
             ),
             Color.alphaBlend(
-              tokens.accent.withValues(alpha: 0.05),
+              tokens.accent.withValues(alpha: 0.02),
               tokens.bgSurface,
             ),
           ],
         ),
         borderRadius: BorderRadius.circular(tokens.radiusLg),
-        border: Border.all(
-          color: Color.alphaBlend(
-            tokens.accent.withValues(alpha: 0.22),
-            tokens.hairline,
-          ),
-        ),
+        border: Border.all(color: tokens.hairline),
       ),
       child: isCompact
           ? Column(
@@ -802,18 +799,17 @@ class _RoamingIconTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final onPrimary = Theme.of(context).colorScheme.onPrimary;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: tokens.accent,
+        color: tokens.accentSoft,
         borderRadius: BorderRadius.circular(tokens.radiusMd),
       ),
       child: Icon(
         Icons.auto_awesome_rounded,
         size: size * 0.48,
-        color: onPrimary,
+        color: tokens.accent,
       ),
     );
   }
@@ -920,7 +916,8 @@ class _RegionTrackCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(tokens.radiusMd);
-    final artist = track.artist.name.trim();
+    final song = describeTrack(track);
+    final artist = song.artist;
     final duration = formatDurationSecs(track.durationSecs.toInt());
     final subtitle = artist.isNotEmpty ? '$artist · $duration' : duration;
 
@@ -963,10 +960,8 @@ class _RegionTrackCard extends StatelessWidget {
                           SizedBox(width: tokens.spaceXs),
                         ],
                         Expanded(
-                          child: Text(
-                            track.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          child: SongTitleLine(
+                            song: song,
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: isPlaying

@@ -39,15 +39,46 @@ abstract final class BiliBeatsMotion {
 
 /// Shared desktop shell dimensions.
 abstract final class BiliBeatsLayout {
-  static const double sidebarWidth = 224;
-  static const double sidebarCompactWidth = 196;
+  static const double sidebarWidth = 192;
+  static const double sidebarCompactWidth = 168;
   static const double compactBreakpoint = 1080;
+  static const double iconRailBreakpoint = 900;
+  static const double iconRailWidth = 56;
+  static const double splitQueueBreakpoint = 1080;
+  static const double chromeControlHeight = 36;
   static const double topBarHeight = 56;
   static const double playerBarHeight = 76;
+  static const double lyricsDockMaxWidth = 960;
   static const double queueDrawerWidth = 320;
+  static const double queueDrawerMinWidth = 320;
+  static const double queueDrawerMaxWidth = 360;
+  static const double queuePlayerRatio = 0.34;
+
+  /// Queue column width tracks the player bar so the right list stays in
+  /// proportion with the dock below it.
+  static double queueDrawerWidthFor({
+    required double windowWidth,
+    required double sidebarWidth,
+  }) {
+    final playerWidth =
+        windowWidth -
+        (sidebarWidth + islandMargin + sideGutter) -
+        playerRightInset;
+    return (playerWidth * queuePlayerRatio)
+        .clamp(queueDrawerMinWidth, queueDrawerMaxWidth)
+        .roundToDouble();
+  }
+
   static const double islandMargin = 12;
+
+  /// Blank space on both sides of the content column, player bar, and queue.
+  static const double sideGutter = 32;
+
+  /// Player and queue stop at the list edge, inside the page padding.
+  static const double playerRightInset = sideGutter + BiliBeatsSpacing.xl;
+  static const double accountDockInset = 14;
   static const double islandRadius = 20;
-  static const double dockRadius = 22;
+  static const double dockRadius = 38;
   static const double capsuleHeight = 44;
   static const double glassBlurSigma = 24;
   static const double glassBlurSigmaLight = 18;
@@ -153,18 +184,18 @@ class BiliBeatsTokens extends ThemeExtension<BiliBeatsTokens> {
   final Curve curveEmphasized;
 
   static const BiliBeatsTokens light = BiliBeatsTokens(
-    bgCanvas: Color(0xFFFFFFFF),
-    bgSidebar: Color(0xFFF5F5F7),
-    bgSurface: Color(0xFFF7F7FA),
+    bgCanvas: Color(0xFFF5F5F7),
+    bgSidebar: Color(0xFFEFEFF4),
+    bgSurface: Color(0xFFFFFFFF),
     bgElevated: Color(0xFFFFFFFF),
-    accent: Color(0xFFFA2D48),
-    accentSoft: Color(0x1FFA2D48),
+    accent: Color(0xFFE11D48),
+    accentSoft: Color(0x29E11D48),
     textPrimary: Color(0xFF1D1D1F),
-    textSecondary: Color(0xFF6E6E73),
-    textTertiary: Color(0xFF8E8E93),
-    hairline: Color(0x14000000),
+    textSecondary: Color(0xFF5C5C61),
+    textTertiary: Color(0xFF6E6E73),
+    hairline: Color(0x1A000000),
     hoverOverlay: Color(0x0A000000),
-    playerBarFill: Color(0xDDFBFBFD),
+    playerBarFill: Color(0xF2FFFFFF),
     drawerFill: Color(0xF5FFFFFF),
     toastInfo: Color(0xFF1D1D1F),
     toastInfoForeground: Color(0xFFFFFFFF),
@@ -174,46 +205,46 @@ class BiliBeatsTokens extends ThemeExtension<BiliBeatsTokens> {
     toastErrorForeground: Color(0xFFFFFFFF),
     errorText: Color(0xFFB91C1C),
     shadowColor: Color(0x14000000),
-    glassFill: Color(0xB8FFFFFF),
-    glassFillDense: Color(0xE8FBFBFD),
-    glassFillSubtle: Color(0x9EFFFFFF),
-    glassSpecularTop: Color(0xE6FFFFFF),
-    glassSpecularBottom: Color(0x4DFFFFFF),
-    glassInnerGlow: Color(0x52FFFFFF),
-    glassShadow: Color(0x1F0F172A),
+    glassFill: Color(0xE6FFFFFF),
+    glassFillDense: Color(0xF2FFFFFF),
+    glassFillSubtle: Color(0xE6F7F7F8),
+    glassSpecularTop: Color(0xCCFFFFFF),
+    glassSpecularBottom: Color(0x33FFFFFF),
+    glassInnerGlow: Color(0x33FFFFFF),
+    glassShadow: Color(0x1A000000),
     modalBarrier: Color(0x38000000),
   );
 
   static const BiliBeatsTokens dark = BiliBeatsTokens(
-    bgCanvas: Color(0xFF0D0D10),
-    bgSidebar: Color(0xFF141418),
-    bgSurface: Color(0xFF1B1B21),
-    bgElevated: Color(0xFF23232B),
-    accent: Color(0xFFFF375F),
-    accentSoft: Color(0x26FF375F),
+    bgCanvas: Color(0xFF000000),
+    bgSidebar: Color(0xFF1C1C1E),
+    bgSurface: Color(0xFF1C1C1E),
+    bgElevated: Color(0xFF2C2C2E),
+    accent: Color(0xFFE11D48),
+    accentSoft: Color(0x33E11D48),
     textPrimary: Color(0xFFF5F5F7),
-    textSecondary: Color(0xFFA1A1A6),
-    textTertiary: Color(0xFF6E6E73),
-    hairline: Color.from(alpha: 0.08, red: 1.0, green: 1.0, blue: 1.0),
+    textSecondary: Color(0xFFAEAEB2),
+    textTertiary: Color(0xFF8E8E93),
+    hairline: Color.from(alpha: 0.12, red: 1.0, green: 1.0, blue: 1.0),
     hoverOverlay: Color(0x14FFFFFF),
-    playerBarFill: Color(0xDD16161B),
-    drawerFill: Color(0xF519191F),
-    toastInfo: Color(0xFF2C2C36),
+    playerBarFill: Color(0xF21C1C1E),
+    drawerFill: Color(0xF51C1C1E),
+    toastInfo: Color(0xFF2C2C2E),
     toastInfoForeground: Color(0xFFFFFFFF),
     toastWarning: Color(0xFFF59E0B),
     toastWarningForeground: Color(0xFF1D1D1F),
     toastError: Color(0xFFDC2626),
     toastErrorForeground: Color(0xFFFFFFFF),
-    errorText: Color(0xFFFF453A),
-    shadowColor: Color(0x52000000),
-    glassFill: Color(0xA61A1A22),
-    glassFillDense: Color(0xE01C1C24),
-    glassFillSubtle: Color(0x8822222C),
-    glassSpecularTop: Color(0x4DFFFFFF),
-    glassSpecularBottom: Color(0x18FFFFFF),
-    glassInnerGlow: Color(0x1AFFFFFF),
+    errorText: Color(0xFFFF6B63),
+    shadowColor: Color(0x66000000),
+    glassFill: Color(0xF01C1C1E),
+    glassFillDense: Color(0xF52C2C2E),
+    glassFillSubtle: Color(0xEB1C1C1E),
+    glassSpecularTop: Color(0x42FFFFFF),
+    glassSpecularBottom: Color(0x14FFFFFF),
+    glassInnerGlow: Color(0x0DFFFFFF),
     glassShadow: Color(0x66000000),
-    modalBarrier: Color(0x59000000),
+    modalBarrier: Color(0x66000000),
   );
 
   /// Retrieves [BiliBeatsTokens] from the current [Theme], falling back to the
@@ -350,11 +381,7 @@ class BiliBeatsTokens extends ThemeExtension<BiliBeatsTokens> {
       toastWarning:
           Color.lerp(toastWarning, other.toastWarning, t) ?? toastWarning,
       toastWarningForeground:
-          Color.lerp(
-            toastWarningForeground,
-            other.toastWarningForeground,
-            t,
-          ) ??
+          Color.lerp(toastWarningForeground, other.toastWarningForeground, t) ??
           toastWarningForeground,
       toastError: Color.lerp(toastError, other.toastError, t) ?? toastError,
       toastErrorForeground:
@@ -376,8 +403,7 @@ class BiliBeatsTokens extends ThemeExtension<BiliBeatsTokens> {
           glassSpecularBottom,
       glassInnerGlow:
           Color.lerp(glassInnerGlow, other.glassInnerGlow, t) ?? glassInnerGlow,
-      glassShadow:
-          Color.lerp(glassShadow, other.glassShadow, t) ?? glassShadow,
+      glassShadow: Color.lerp(glassShadow, other.glassShadow, t) ?? glassShadow,
       modalBarrier:
           Color.lerp(modalBarrier, other.modalBarrier, t) ?? modalBarrier,
       spaceXs: lerpDouble(spaceXs, other.spaceXs, t) ?? spaceXs,

@@ -1,0 +1,22 @@
+PODS:
+  - bilibeats_bridge (1.0.0):
+    - FlutterMacOS
+  - FlutterMacOS (1.0.0)
+
+DEPENDENCIES:
+  - bilibeats_bridge (from `Flutter/ephemeral/.symlinks/plugins/bilibeats_bridge/macos`)
+  - FlutterMacOS (from `Flutter/ephemeral`)
+
+EXTERNAL SOURCES:
+  bilibeats_bridge:
+    :path: Flutter/ephemeral/.symlinks/plugins/bilibeats_bridge/macos
+  FlutterMacOS:
+    :path: Flutter/ephemeral
+
+SPEC CHECKSUMS:
+  bilibeats_bridge: e4f0121a3d311241fe635cdf7e328b77f2249b58
+  FlutterMacOS: c232990155153907050900a2e175c7773903ba4e
+
+PODFILE CHECKSUM: 1e95c36afbfd1cb6423ceca4de7a8e1b256fb6ac
+
+COCOAPODS: 1.17.0

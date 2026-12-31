@@ -8,17 +8,22 @@ import '../../core/bridge/app_providers.dart';
 import '../../core/bridge/bridge_session.dart';
 import '../../core/design_system/tokens.dart';
 import '../../core/l10n/generated/app_localizations.dart';
+import '../music/matched_track_artwork.dart';
+import '../music/song_display.dart';
 import '../utils/formatters.dart';
 import '../utils/local_toast.dart';
 import 'artwork_image.dart';
+import 'bili_glass.dart';
 import 'liquid_glass_surface.dart';
+import 'song_title_line.dart';
 
 /// Slide-over playback queue panel with active highlight, click-to-jump,
 /// per-item removal, and clear-all action.
 class QueueDrawer extends ConsumerWidget {
-  const QueueDrawer({super.key, required this.onClose});
+  const QueueDrawer({super.key, required this.onClose, this.width});
 
   static const clearButtonKey = ValueKey<String>('queue_drawer_clear');
+  static const confirmClearButtonKey = ValueKey<String>('queue_confirm_clear');
   static const closeButtonKey = ValueKey<String>('queue_drawer_close');
 
   static Key itemKey(int index) => ValueKey<String>('queue_drawer_item_$index');
@@ -27,6 +32,7 @@ class QueueDrawer extends ConsumerWidget {
       ValueKey<String>('queue_drawer_remove_$index');
 
   final VoidCallback onClose;
+  final double? width;
 
   Future<void> _invoke(
     BuildContext context,
@@ -43,6 +49,35 @@ class QueueDrawer extends ConsumerWidget {
     }
   }
 
+  Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
+    final tokens = BiliBeatsTokens.of(context);
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierColor: tokens.modalBarrier,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.queueClearTitle),
+        content: Text(l10n.queueClearMessage),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            key: confirmClearButtonKey,
+            style: TextButton.styleFrom(foregroundColor: tokens.errorText),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(l10n.queueClear),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      await _invoke(context, ref, (session) => session.clearQueue());
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tokens = BiliBeatsTokens.of(context);
@@ -52,9 +87,10 @@ class QueueDrawer extends ConsumerWidget {
     final currentIndex = queue?.currentIndex?.toInt();
 
     return SizedBox(
-      width: BiliBeatsLayout.queueDrawerWidth,
-      child: LiquidGlassSurface(
+      width: width ?? BiliBeatsLayout.queueDrawerWidth,
+      child: BiliGlass(
         variant: LiquidGlassVariant.island,
+        dense: true,
         borderRadius: BorderRadius.circular(BiliBeatsLayout.islandRadius),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -108,11 +144,9 @@ class QueueDrawer extends ConsumerWidget {
                     key: clearButtonKey,
                     onPressed: items.isEmpty
                         ? null
-                        : () => unawaited(
-                            _invoke(context, ref, (s) => s.clearQueue()),
-                          ),
+                        : () => unawaited(_confirmClear(context, ref)),
                     style: TextButton.styleFrom(
-                      foregroundColor: tokens.accent,
+                      foregroundColor: tokens.textSecondary,
                       padding: EdgeInsets.symmetric(
                         horizontal: tokens.spaceSm,
                         vertical: tokens.spaceXs,
@@ -222,7 +256,7 @@ class _EmptyQueueState extends StatelessWidget {
   }
 }
 
-class _QueueItemRow extends StatelessWidget {
+class _QueueItemRow extends ConsumerWidget {
   const _QueueItemRow({
     super.key,
     required this.index,
@@ -243,7 +277,15 @@ class _QueueItemRow extends StatelessWidget {
   final VoidCallback onRemove;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final preferredCoverUrl = ref.watch(
+      matchedTrackArtworkProvider.select((artwork) => artwork[track.id]),
+    );
+    final song =
+        ref.watch(
+          matchedTrackDisplayProvider.select((songs) => songs[track.id]),
+        ) ??
+        describeTrack(track);
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
@@ -254,20 +296,27 @@ class _QueueItemRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(tokens.radiusSm),
           hoverColor: tokens.hoverOverlay,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             child: Row(
               children: <Widget>[
                 Container(
                   width: 3,
-                  height: 28,
+                  height: 32,
                   margin: const EdgeInsets.only(right: 8),
                   decoration: BoxDecoration(
                     color: isActive ? tokens.accent : Colors.transparent,
                     borderRadius: BiliBeatsRadii.borderPill,
                   ),
                 ),
-                ArtworkImage(url: track.coverUrl, size: 38, borderRadius: 6),
-                const SizedBox(width: 10),
+                ArtworkImage(
+                  url: preferredCoverUrl ?? track.coverUrl,
+                  fallbackUrl: preferredCoverUrl == null
+                      ? null
+                      : track.coverUrl,
+                  size: 48,
+                  borderRadius: tokens.radiusMd,
+                ),
+                SizedBox(width: tokens.spaceMd),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -284,10 +333,8 @@ class _QueueItemRow extends StatelessWidget {
                             const SizedBox(width: 4),
                           ],
                           Expanded(
-                            child: Text(
-                              track.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            child: SongTitleLine(
+                              song: song,
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: isActive
@@ -301,26 +348,30 @@ class _QueueItemRow extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 1),
+                      const SizedBox(height: 2),
                       Text(
-                        track.artist.name,
+                        song.artist,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: tokens.textSecondary,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  formatDurationSecs(track.durationSecs.toInt()),
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: tokens.textTertiary,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 36,
+                  child: Text(
+                    formatDurationSecs(track.durationSecs.toInt()),
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: tokens.textTertiary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
                 IconButton(

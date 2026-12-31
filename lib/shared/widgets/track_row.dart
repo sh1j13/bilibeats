@@ -3,16 +3,20 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/bridge/api.dart';
 import '../../core/design_system/tokens.dart';
 import '../../core/l10n/generated/app_localizations.dart';
+import '../music/song_display.dart';
 import '../utils/formatters.dart';
 import 'artwork_image.dart';
+import 'song_title_line.dart';
 
 /// Reusable desktop track list row displaying optional 1-based index or active
-/// equalizer indicator, artwork, title/artist metadata, multi-P badge,
+/// equalizer indicator, artwork, title/artist metadata, version and multi-P badges,
 /// enqueue/like actions, and tabular duration.
 class TrackRow extends StatefulWidget {
   const TrackRow({
     super.key,
     required this.track,
+    this.songDisplay,
+    this.preferredCoverUrl,
     required this.isPlaying,
     required this.isLiked,
     required this.onPlay,
@@ -40,6 +44,8 @@ class TrackRow extends StatefulWidget {
   );
 
   final Track track;
+  final SongDisplay? songDisplay;
+  final String? preferredCoverUrl;
   final bool isPlaying;
   final bool isLiked;
   final VoidCallback onPlay;
@@ -59,8 +65,7 @@ class TrackRow extends StatefulWidget {
 class _TrackRowState extends State<TrackRow> {
   bool _hovered = false;
 
-  String _subtitleText() {
-    final artist = widget.track.artist.name.trim();
+  String _subtitleText(String artist) {
     final part = widget.track.partTitle?.trim() ?? '';
     if (artist.isNotEmpty && part.isNotEmpty) {
       return '$artist · $part';
@@ -76,7 +81,8 @@ class _TrackRowState extends State<TrackRow> {
     final tokens = BiliBeatsTokens.of(context);
     final l10n = AppLocalizations.of(context);
     final radius = BorderRadius.circular(tokens.radiusSm);
-    final subtitle = _subtitleText();
+    final song = widget.songDisplay ?? describeTrack(widget.track);
+    final subtitle = _subtitleText(song.artist);
 
     Widget leading;
     if (widget.isPlaying) {
@@ -130,7 +136,8 @@ class _TrackRowState extends State<TrackRow> {
                 ),
                 SizedBox(width: tokens.spaceSm),
                 ArtworkImage(
-                  url: widget.track.coverUrl,
+                  url: widget.preferredCoverUrl ?? widget.track.coverUrl,
+                  fallbackUrl: widget.preferredCoverUrl == null ? null : widget.track.coverUrl,
                   size: 42,
                   borderRadius: 6,
                 ),
@@ -140,10 +147,8 @@ class _TrackRowState extends State<TrackRow> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Text(
-                        widget.track.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      SongTitleLine(
+                        song: song,
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: widget.isPlaying

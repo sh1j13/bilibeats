@@ -57,9 +57,9 @@ class CoverPaletteExtractor {
   ]) {
     const dark = BiliBeatsTokens.dark;
     return List<Color>.unmodifiable(<Color>[
-      Color.alphaBlend(themeTokens.accent.withValues(alpha: 0.70), dark.bgCanvas),
+      Color.alphaBlend(themeTokens.accent.withValues(alpha: 0.45), dark.bgCanvas),
       Color.alphaBlend(
-        dark.accent.withValues(alpha: 0.34),
+        dark.accent.withValues(alpha: 0.24),
         Color.lerp(dark.bgElevated, dark.toastInfo, 0.50) ?? dark.bgElevated,
       ),
       Color.lerp(dark.bgSidebar, dark.toastInfo, 0.42) ?? dark.bgSidebar,
@@ -136,7 +136,7 @@ class CoverPaletteExtractor {
 
   Future<Uint8List?> _defaultRgbaLoader(String normalizedUrl) async {
     final provider = ResizeImage(
-      NetworkImage(normalizedUrl, headers: ArtworkImage.defaultHeaders),
+      NetworkImage(normalizedUrl, headers: ArtworkImage.headersFor(normalizedUrl)),
       width: sampleSize,
       height: sampleSize,
     );

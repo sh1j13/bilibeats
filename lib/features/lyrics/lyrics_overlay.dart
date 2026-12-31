@@ -12,12 +12,15 @@ import '../../core/bridge/app_providers.dart';
 import '../../core/bridge/bridge_session.dart';
 import '../../core/design_system/tokens.dart';
 import '../../core/l10n/generated/app_localizations.dart';
+import '../../shared/music/matched_track_artwork.dart';
+import '../../shared/music/song_display.dart';
 import '../../shared/shaders/cover_palette.dart';
 import '../../shared/shaders/fluid_glow_background.dart';
 import '../../shared/utils/local_toast.dart';
 import '../../shared/utils/lyrics_clock.dart';
 import '../../shared/widgets/artwork_image.dart';
 import '../../shared/widgets/liquid_glass_surface.dart';
+import '../../shared/widgets/song_title_line.dart';
 
 /// Returns the active lyric line index for [positionMs] adjusted by [offsetMs],
 /// matching `bilibeats_core::lyrics::active_lyric_index`.
@@ -57,10 +60,6 @@ class LyricsOverlay extends ConsumerStatefulWidget {
     @visibleForTesting this.elapsedNowOverride,
   });
 
-  static const int offsetStepMs = 200;
-  static const int minOffsetMs = -10000;
-  static const int maxOffsetMs = 10000;
-
   static const closeButtonKey = ValueKey<String>('lyrics_overlay_close');
   static const translationToggleKey = ValueKey<String>(
     'lyrics_overlay_translation_toggle',
@@ -72,14 +71,6 @@ class LyricsOverlay extends ConsumerStatefulWidget {
   );
   static const nextButtonKey = ValueKey<String>('lyrics_overlay_next');
   static const emptyStateKey = ValueKey<String>('lyrics_overlay_empty_state');
-  static const offsetBarKey = ValueKey<String>('lyrics_overlay_offset_bar');
-  static const offsetDecreaseKey = ValueKey<String>(
-    'lyrics_overlay_offset_decrease',
-  );
-  static const offsetValueKey = ValueKey<String>('lyrics_overlay_offset_value');
-  static const offsetIncreaseKey = ValueKey<String>(
-    'lyrics_overlay_offset_increase',
-  );
 
   static Key lineKey(int index) => ValueKey<String>('lyrics_line_$index');
   static Key translationTextKey(int index) =>
@@ -133,11 +124,6 @@ class _LyricsOverlayState extends ConsumerState<LyricsOverlay>
   bool _scrollScheduled = false;
   AppLifecycleState _lifecycleState = AppLifecycleState.resumed;
 
-  int? _localOffsetMs;
-  String? _localOffsetTrackKey;
-  bool _offsetUpdating = false;
-  int _offsetRequestGen = 0;
-
   List<Color>? _coverPalette;
   String? _paletteCoverUrl;
   int _paletteRequestGen = 0;
@@ -150,7 +136,8 @@ class _LyricsOverlayState extends ConsumerState<LyricsOverlay>
         .toLowerCase();
   }
 
-  bool _isReducedMotion() => _motionMode() == 'reduced';
+  bool _isReducedMotion() =>
+      MediaQuery.disableAnimationsOf(context) || _motionMode() == 'reduced';
 
   bool get _shouldTick {
     final states = ref.read(engineStatesProvider).value;
@@ -161,9 +148,6 @@ class _LyricsOverlayState extends ConsumerState<LyricsOverlay>
   }
 
   int _effectiveOffsetMs(LyricsDocument? doc) {
-    if (_localOffsetMs != null && _localOffsetTrackKey == _activeTrackKey) {
-      return _localOffsetMs!;
-    }
     return doc?.offsetMs.toInt() ?? 0;
   }
 
@@ -185,13 +169,12 @@ class _LyricsOverlayState extends ConsumerState<LyricsOverlay>
     } else {
       _recomputeActiveLine(notify: false, scrollOnChange: false);
     }
-    _syncCoverPalette(_activeTrack(initialQueue)?.coverUrl, _motionMode());
+    _syncCoverPalette(_coverFor(_activeTrack(initialQueue)), _motionMode());
   }
 
   @override
   void dispose() {
     _paletteRequestGen++;
-    _offsetRequestGen++;
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     _effectiveMsNotifier.dispose();
@@ -333,10 +316,6 @@ class _LyricsOverlayState extends ConsumerState<LyricsOverlay>
       return;
     }
     _lyrics = doc;
-    if (!_offsetUpdating && _localOffsetMs != null) {
-      _localOffsetMs = null;
-      _localOffsetTrackKey = null;
-    }
     final linesChanged =
         prevDoc == null ||
         doc == null ||
@@ -357,6 +336,11 @@ class _LyricsOverlayState extends ConsumerState<LyricsOverlay>
       scrollOnChange: true,
       forceScroll: linesChanged,
     );
+  }
+
+  String? _coverFor(Track? track) {
+    if (track == null) return null;
+    return ref.read(matchedTrackArtworkProvider)[track.id] ?? track.coverUrl;
   }
 
   void _syncCoverPalette(String? rawCoverUrl, String motionMode) {
@@ -469,76 +453,6 @@ class _LyricsOverlayState extends ConsumerState<LyricsOverlay>
     }
   }
 
-  Future<void> _setOffset(int targetOffsetMs) async {
-    if (_offsetUpdating) {
-      return;
-    }
-    final track = _activeTrack(ref.read(queueSnapshotProvider).value);
-    final doc = _lyrics;
-    if (track == null || doc == null) {
-      return;
-    }
-    final currentOffset = _effectiveOffsetMs(doc);
-    final nextOffset = targetOffsetMs.clamp(
-      LyricsOverlay.minOffsetMs,
-      LyricsOverlay.maxOffsetMs,
-    );
-    if (nextOffset == currentOffset) {
-      return;
-    }
-
-    final targetTrackKey = trackIdKey(track.id);
-    final previousOffsetMs = _localOffsetMs;
-    final previousOffsetTrackKey = _localOffsetTrackKey;
-    final gen = ++_offsetRequestGen;
-    _offsetUpdating = true;
-    setState(() {
-      _localOffsetMs = nextOffset;
-      _localOffsetTrackKey = targetTrackKey;
-    });
-    _recomputeActiveLine(notify: true, scrollOnChange: true);
-
-    try {
-      final saved = await ref
-          .read(bridgeSessionProvider)
-          .setLyricOffset(track.id.bvid, track.id.cid, nextOffset);
-      if (!mounted ||
-          gen != _offsetRequestGen ||
-          _activeTrackKey != targetTrackKey) {
-        return;
-      }
-      setState(() {
-        _localOffsetMs = saved;
-        _localOffsetTrackKey = targetTrackKey;
-        final latest = _lyrics;
-        if (latest != null && latest.offsetMs.toInt() != saved) {
-          _lyrics = LyricsDocument(
-            source: latest.source,
-            lines: latest.lines,
-            offsetMs: saved,
-          );
-        }
-      });
-      _recomputeActiveLine(notify: true, scrollOnChange: true);
-    } on Object catch (error) {
-      if (!mounted ||
-          gen != _offsetRequestGen ||
-          _activeTrackKey != targetTrackKey) {
-        return;
-      }
-      setState(() {
-        _localOffsetMs = previousOffsetMs;
-        _localOffsetTrackKey = previousOffsetTrackKey;
-      });
-      _recomputeActiveLine(notify: true, scrollOnChange: true);
-      _reportError(error);
-    } finally {
-      if (gen == _offsetRequestGen) {
-        _offsetUpdating = false;
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.listen<AsyncValue<PlaybackClockAnchor>>(clockAnchorProvider, (_, next) {
@@ -562,10 +476,6 @@ class _LyricsOverlayState extends ConsumerState<LyricsOverlay>
       final nextTrackKey = _trackKeyFor(next.value);
       if (nextTrackKey != _activeTrackKey) {
         _activeTrackKey = nextTrackKey;
-        _offsetRequestGen++;
-        _offsetUpdating = false;
-        _localOffsetMs = null;
-        _localOffsetTrackKey = null;
         if (_scrollController.hasClients) {
           _scrollController.jumpTo(0);
         }
@@ -575,7 +485,7 @@ class _LyricsOverlayState extends ConsumerState<LyricsOverlay>
           forceScroll: true,
         );
       }
-      _syncCoverPalette(_activeTrack(next.value)?.coverUrl, _motionMode());
+      _syncCoverPalette(_coverFor(_activeTrack(next.value)), _motionMode());
     });
     ref.listen<AsyncValue<AppPreferences>>(appPreferencesProvider, (_, next) {
       if (!next.hasValue) {
@@ -583,10 +493,17 @@ class _LyricsOverlayState extends ConsumerState<LyricsOverlay>
       }
       final mode = (next.value?.motionMode ?? 'immersive').trim().toLowerCase();
       _syncCoverPalette(
-        _activeTrack(ref.read(queueSnapshotProvider).value)?.coverUrl,
+        _coverFor(_activeTrack(ref.read(queueSnapshotProvider).value)),
         mode,
       );
       _syncTicker();
+    });
+
+    ref.listen<Map<TrackId, String>>(matchedTrackArtworkProvider, (prev, next) {
+      final track = _activeTrack(ref.read(queueSnapshotProvider).value);
+      if (track != null && prev?[track.id] != next[track.id]) {
+        _syncCoverPalette(next[track.id] ?? track.coverUrl, _motionMode());
+      }
     });
 
     final themeTokens = BiliBeatsTokens.of(context);
@@ -601,6 +518,17 @@ class _LyricsOverlayState extends ConsumerState<LyricsOverlay>
     final lyrics = lyricsAsync.hasValue ? lyricsAsync.value : _lyrics;
 
     final track = _activeTrack(queue);
+    final preferredCoverUrl = track == null
+        ? null
+        : ref.watch(
+            matchedTrackArtworkProvider.select((artwork) => artwork[track.id]),
+          );
+    final songDisplay = track == null
+        ? null
+        : ref.watch(
+                matchedTrackDisplayProvider.select((songs) => songs[track.id]),
+              ) ??
+              describeTrack(track);
     final isLiked = track != null && likedIds.contains(trackIdKey(track.id));
     final playbackState = states?.playback ?? PlaybackState.idle;
     final isBusy =
@@ -611,7 +539,8 @@ class _LyricsOverlayState extends ConsumerState<LyricsOverlay>
         : _anchor.isPlaying;
 
     final motionMode = (prefs?.motionMode ?? 'immersive').trim().toLowerCase();
-    final reducedMotion = motionMode == 'reduced';
+    final reducedMotion =
+        MediaQuery.disableAnimationsOf(context) || motionMode == 'reduced';
     final animateBackground = !reducedMotion && effectiveIsPlaying;
     final scrimAlpha = reducedMotion
         ? 0.50
@@ -627,7 +556,6 @@ class _LyricsOverlayState extends ConsumerState<LyricsOverlay>
       (line) => line.translation != null && line.translation!.trim().isNotEmpty,
     );
     final sourceLabel = lyrics?.source.trim() ?? '';
-    final offsetMs = _effectiveOffsetMs(lyrics);
 
     return _AnimatedFluidGlowBackground(
       targetPalette: targetPalette,
@@ -693,13 +621,12 @@ class _LyricsOverlayState extends ConsumerState<LyricsOverlay>
                             flex: isCompact ? 5 : 4,
                             child: _NowPlayingPane(
                               track: track,
+                              songDisplay: songDisplay,
+                              preferredCoverUrl: preferredCoverUrl,
                               artworkSize: artworkSize,
                               isLiked: isLiked,
                               isPlaying: effectiveIsPlaying,
                               isBusy: isBusy,
-                              showOffsetBar: track != null && lines.isNotEmpty,
-                              offsetMs: offsetMs,
-                              reducedMotion: reducedMotion,
                               tokens: overlayTokens,
                               accentColor: themeTokens.accent,
                               l10n: l10n,
@@ -722,19 +649,6 @@ class _LyricsOverlayState extends ConsumerState<LyricsOverlay>
                                   unawaited(_invoke((s) => s.togglePause())),
                               onNext: () =>
                                   unawaited(_invoke((s) => s.nextTrack())),
-                              onDecreaseOffset: () => unawaited(
-                                _setOffset(
-                                  offsetMs - LyricsOverlay.offsetStepMs,
-                                ),
-                              ),
-                              onIncreaseOffset: () => unawaited(
-                                _setOffset(
-                                  offsetMs + LyricsOverlay.offsetStepMs,
-                                ),
-                              ),
-                              onResetOffset: offsetMs == 0
-                                  ? null
-                                  : () => unawaited(_setOffset(0)),
                             ),
                           ),
                           SizedBox(
@@ -1022,13 +936,12 @@ class _OverlayHeader extends StatelessWidget {
 class _NowPlayingPane extends StatelessWidget {
   const _NowPlayingPane({
     required this.track,
+    required this.songDisplay,
+    required this.preferredCoverUrl,
     required this.artworkSize,
     required this.isLiked,
     required this.isPlaying,
     required this.isBusy,
-    required this.showOffsetBar,
-    required this.offsetMs,
-    required this.reducedMotion,
     required this.tokens,
     required this.accentColor,
     required this.l10n,
@@ -1036,19 +949,15 @@ class _NowPlayingPane extends StatelessWidget {
     required this.onPrev,
     required this.onPlayPause,
     required this.onNext,
-    required this.onDecreaseOffset,
-    required this.onIncreaseOffset,
-    required this.onResetOffset,
   });
 
   final Track? track;
+  final SongDisplay? songDisplay;
+  final String? preferredCoverUrl;
   final double artworkSize;
   final bool isLiked;
   final bool isPlaying;
   final bool isBusy;
-  final bool showOffsetBar;
-  final int offsetMs;
-  final bool reducedMotion;
   final BiliBeatsTokens tokens;
   final Color accentColor;
   final AppLocalizations l10n;
@@ -1056,9 +965,6 @@ class _NowPlayingPane extends StatelessWidget {
   final VoidCallback onPrev;
   final VoidCallback onPlayPause;
   final VoidCallback onNext;
-  final VoidCallback onDecreaseOffset;
-  final VoidCallback onIncreaseOffset;
-  final VoidCallback? onResetOffset;
 
   @override
   Widget build(BuildContext context) {
@@ -1085,320 +991,158 @@ class _NowPlayingPane extends StatelessWidget {
                   ],
                 ),
                 child: ArtworkImage(
-                  url: active?.coverUrl,
+                  url: preferredCoverUrl ?? active?.coverUrl,
+                  fallbackUrl: preferredCoverUrl == null
+                      ? null
+                      : active?.coverUrl,
                   size: artworkSize,
                   borderRadius: tokens.radiusLg,
                 ),
               ),
               SizedBox(height: tokens.spaceLg),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text(
-                          active?.title ?? l10n.playerNoTrack,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.3,
-                            height: 1.2,
-                            color: tokens.textPrimary,
-                          ),
-                        ),
-                        SizedBox(height: tokens.spaceXs),
-                        Text(
-                          active?.artist.name ?? l10n.playerNoArtist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: secondaryText,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(width: tokens.spaceSm),
-                  IconButton(
-                    key: LyricsOverlay.likeButtonKey,
-                    tooltip: isLiked ? l10n.playerUnlike : l10n.playerLike,
-                    onPressed: onToggleLike,
-                    iconSize: 22,
-                    style: IconButton.styleFrom(
-                      foregroundColor: isLiked
-                          ? accentColor
-                          : tokens.textPrimary.withValues(alpha: 0.78),
-                      backgroundColor: tokens.textPrimary.withValues(
-                        alpha: 0.10,
-                      ),
-                    ),
-                    icon: Icon(
-                      isLiked
-                          ? Icons.favorite_rounded
-                          : Icons.favorite_border_rounded,
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: tokens.spaceLg),
-              LiquidGlassSurface(
-                variant: LiquidGlassVariant.darkOverlay,
-                useBackdropGroup: false,
-                borderRadius: BiliBeatsRadii.borderPill,
-                reducedMotion: reducedMotion,
-                padding: EdgeInsets.symmetric(
-                  horizontal: tokens.spaceMd,
-                  vertical: tokens.spaceXs,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
+              SizedBox(
+                width: artworkSize,
+                child: Stack(
+                  alignment: Alignment.center,
                   children: <Widget>[
-                    IconButton(
-                      key: LyricsOverlay.prevButtonKey,
-                      tooltip: l10n.playerPrevious,
-                      onPressed: onPrev,
-                      iconSize: 28,
-                      style: IconButton.styleFrom(
-                        foregroundColor: tokens.textPrimary,
-                      ),
-                      icon: const Icon(Icons.skip_previous_rounded),
-                    ),
-                    SizedBox(width: tokens.spaceMd),
-                    SizedBox(
-                      width: 52,
-                      height: 52,
-                      child: IconButton(
-                        key: LyricsOverlay.playPauseButtonKey,
-                        tooltip: isPlaying ? l10n.playerPause : l10n.playerPlay,
-                        onPressed: onPlayPause,
-                        style: IconButton.styleFrom(
-                          backgroundColor: tokens.textPrimary,
-                          foregroundColor: tokens.bgCanvas,
-                          shape: const CircleBorder(),
-                        ),
-                        icon: isBusy
-                            ? SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.2,
-                                  color: tokens.bgCanvas,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 40),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          if (songDisplay != null)
+                            SizedBox(
+                              width: double.infinity,
+                              child: SongTitleLine(
+                                song: songDisplay!,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.3,
+                                  height: 1.2,
+                                  color: tokens.textPrimary,
                                 ),
-                              )
-                            : Icon(
-                                isPlaying
-                                    ? Icons.pause_rounded
-                                    : Icons.play_arrow_rounded,
-                                size: 30,
                               ),
+                            )
+                          else
+                            SizedBox(
+                              width: double.infinity,
+                              child: Text(
+                                l10n.playerNoTrack,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.3,
+                                  height: 1.2,
+                                  color: tokens.textPrimary,
+                                ),
+                              ),
+                            ),
+                          SizedBox(height: tokens.spaceXs),
+                          SizedBox(
+                            width: double.infinity,
+                            child: Text(
+                              songDisplay?.artist ?? l10n.playerNoArtist,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: secondaryText,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    SizedBox(width: tokens.spaceMd),
-                    IconButton(
-                      key: LyricsOverlay.nextButtonKey,
-                      tooltip: l10n.playerNext,
-                      onPressed: onNext,
-                      iconSize: 28,
-                      style: IconButton.styleFrom(
-                        foregroundColor: tokens.textPrimary,
+                    Positioned(
+                      right: 0,
+                      child: IconButton(
+                        key: LyricsOverlay.likeButtonKey,
+                        tooltip: isLiked ? l10n.playerUnlike : l10n.playerLike,
+                        onPressed: onToggleLike,
+                        iconSize: 22,
+                        style: IconButton.styleFrom(
+                          foregroundColor: isLiked
+                              ? accentColor
+                              : tokens.textPrimary.withValues(alpha: 0.78),
+                          minimumSize: const Size.square(36),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: Icon(
+                          isLiked
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                        ),
                       ),
-                      icon: const Icon(Icons.skip_next_rounded),
                     ),
                   ],
                 ),
               ),
-              if (showOffsetBar) ...<Widget>[
-                SizedBox(height: tokens.spaceMd),
-                _LyricOffsetBar(
-                  offsetMs: offsetMs,
-                  reducedMotion: reducedMotion,
-                  tokens: tokens,
-                  accentColor: accentColor,
-                  l10n: l10n,
-                  onDecrease: onDecreaseOffset,
-                  onIncrease: onIncreaseOffset,
-                  onReset: onResetOffset,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LyricOffsetBar extends StatelessWidget {
-  const _LyricOffsetBar({
-    required this.offsetMs,
-    required this.reducedMotion,
-    required this.tokens,
-    required this.accentColor,
-    required this.l10n,
-    required this.onDecrease,
-    required this.onIncrease,
-    required this.onReset,
-  });
-
-  final int offsetMs;
-  final bool reducedMotion;
-  final BiliBeatsTokens tokens;
-  final Color accentColor;
-  final AppLocalizations l10n;
-  final VoidCallback onDecrease;
-  final VoidCallback onIncrease;
-  final VoidCallback? onReset;
-
-  @override
-  Widget build(BuildContext context) {
-    final formattedValue = offsetMs > 0 ? '+$offsetMs' : '$offsetMs';
-    final displayText = l10n.lyricsOffsetValue(formattedValue);
-    final isNonZero = offsetMs != 0;
-    final hairline = tokens.textPrimary.withValues(alpha: 0.18);
-    final pillBorder = isNonZero
-        ? accentColor.withValues(alpha: 0.60)
-        : hairline;
-    final pillFill = tokens.bgCanvas.withValues(alpha: 0.60);
-
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: LiquidGlassSurface(
-        variant: LiquidGlassVariant.darkOverlay,
-        useBackdropGroup: false,
-        borderRadius: BorderRadius.circular(tokens.radiusPill),
-        reducedMotion: reducedMotion,
-        child: DecoratedBox(
-          key: LyricsOverlay.offsetBarKey,
-          decoration: BoxDecoration(
-            color: pillFill,
-            borderRadius: BorderRadius.circular(tokens.radiusPill),
-            border: Border.all(color: pillBorder, width: 0.9),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Tooltip(
-                message: l10n.lyricsOffsetDecreaseTooltip,
-                child: InkWell(
-                  key: LyricsOverlay.offsetDecreaseKey,
-                  onTap: offsetMs <= LyricsOverlay.minOffsetMs
-                      ? null
-                      : onDecrease,
-                  borderRadius: BorderRadius.horizontal(
-                    left: Radius.circular(tokens.radiusPill),
-                  ),
-                  hoverColor: tokens.textPrimary.withValues(alpha: 0.12),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: tokens.spaceMd,
-                      vertical: 6,
+              SizedBox(height: tokens.spaceLg),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  IconButton(
+                    key: LyricsOverlay.prevButtonKey,
+                    tooltip: l10n.playerPrevious,
+                    onPressed: onPrev,
+                    iconSize: 30,
+                    style: IconButton.styleFrom(
+                      foregroundColor: tokens.textPrimary,
+                      minimumSize: const Size.square(44),
                     ),
-                    child: Text(
-                      l10n.lyricsOffsetDecrease,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: offsetMs <= LyricsOverlay.minOffsetMs
-                            ? tokens.textPrimary.withValues(alpha: 0.35)
-                            : tokens.textPrimary.withValues(alpha: 0.92),
+                    icon: const Icon(Icons.skip_previous_rounded),
+                  ),
+                  SizedBox(width: tokens.spaceMd),
+                  SizedBox(
+                    width: 56,
+                    height: 56,
+                    child: IconButton(
+                      key: LyricsOverlay.playPauseButtonKey,
+                      tooltip: isPlaying ? l10n.playerPause : l10n.playerPlay,
+                      onPressed: onPlayPause,
+                      style: IconButton.styleFrom(
+                        backgroundColor: accentColor,
+                        foregroundColor: Colors.white,
+                        shape: const CircleBorder(),
                       ),
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(
-                height: 16,
-                width: 1,
-                child: ColoredBox(color: hairline),
-              ),
-              Tooltip(
-                message: isNonZero
-                    ? l10n.lyricsOffsetResetTooltip
-                    : l10n.lyricsOffsetLabel,
-                child: InkWell(
-                  key: LyricsOverlay.offsetValueKey,
-                  onTap: onReset,
-                  hoverColor: isNonZero
-                      ? tokens.textPrimary.withValues(alpha: 0.12)
-                      : Colors.transparent,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: tokens.spaceMd,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        if (isNonZero) ...<Widget>[
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: accentColor,
-                              shape: BoxShape.circle,
+                      icon: isBusy
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Icon(
+                              isPlaying
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              size: 32,
                             ),
-                            child: const SizedBox(width: 6, height: 6),
-                          ),
-                          const SizedBox(width: 5),
-                        ],
-                        Text(
-                          displayText,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: const <FontFeature>[
-                              FontFeature.tabularFigures(),
-                            ],
-                            color: isNonZero
-                                ? tokens.textPrimary
-                                : tokens.textPrimary.withValues(alpha: 0.78),
-                          ),
-                        ),
-                      ],
                     ),
                   ),
-                ),
-              ),
-              SizedBox(
-                height: 16,
-                width: 1,
-                child: ColoredBox(color: hairline),
-              ),
-              Tooltip(
-                message: l10n.lyricsOffsetIncreaseTooltip,
-                child: InkWell(
-                  key: LyricsOverlay.offsetIncreaseKey,
-                  onTap: offsetMs >= LyricsOverlay.maxOffsetMs
-                      ? null
-                      : onIncrease,
-                  borderRadius: BorderRadius.horizontal(
-                    right: Radius.circular(tokens.radiusPill),
-                  ),
-                  hoverColor: tokens.textPrimary.withValues(alpha: 0.12),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: tokens.spaceMd,
-                      vertical: 6,
+                  SizedBox(width: tokens.spaceMd),
+                  IconButton(
+                    key: LyricsOverlay.nextButtonKey,
+                    tooltip: l10n.playerNext,
+                    onPressed: onNext,
+                    iconSize: 30,
+                    style: IconButton.styleFrom(
+                      foregroundColor: tokens.textPrimary,
+                      minimumSize: const Size.square(44),
                     ),
-                    child: Text(
-                      l10n.lyricsOffsetIncrease,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: offsetMs >= LyricsOverlay.maxOffsetMs
-                            ? tokens.textPrimary.withValues(alpha: 0.35)
-                            : tokens.textPrimary.withValues(alpha: 0.92),
-                      ),
-                    ),
+                    icon: const Icon(Icons.skip_next_rounded),
                   ),
-                ),
+                ],
               ),
             ],
           ),
@@ -1496,6 +1240,7 @@ class _LyricsLineList extends StatelessWidget {
         padding: EdgeInsets.only(
           top: isCompact ? 48 : 88,
           bottom: isCompact ? 96 : 160,
+          left: tokens.spaceMd,
           right: tokens.spaceMd,
         ),
         child: Column(
@@ -1598,7 +1343,7 @@ class _LyricLineTile extends StatelessWidget {
                 vertical: tokens.spaceSm,
               ),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   if (listenable != null)
@@ -1611,6 +1356,7 @@ class _LyricLineTile extends StatelessWidget {
                             effectiveMs,
                           );
                           return Wrap(
+                            alignment: WrapAlignment.center,
                             spacing: 0,
                             runSpacing: 2,
                             children: <Widget>[
@@ -1643,7 +1389,7 @@ class _LyricLineTile extends StatelessWidget {
                         letterSpacing: isActive ? -0.35 : -0.15,
                         color: primaryColor,
                       ),
-                      child: Text(line.text),
+                      child: Text(line.text, textAlign: TextAlign.center),
                     ),
                   if (hasTranslation) ...<Widget>[
                     SizedBox(height: tokens.spaceXs),
@@ -1661,6 +1407,7 @@ class _LyricLineTile extends StatelessWidget {
                       child: Text(
                         trimmedTranslation,
                         key: LyricsOverlay.translationTextKey(index),
+                        textAlign: TextAlign.center,
                       ),
                     ),
                   ],

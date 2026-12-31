@@ -87,9 +87,8 @@ class _PendingPrefsNotifier extends AppPreferencesNotifier {
 }
 
 class _RecordingCoverPaletteExtractor extends CoverPaletteExtractor {
-  _RecordingCoverPaletteExtractor({
-    required this.loader,
-  }) : super(rgbaLoader: loader);
+  _RecordingCoverPaletteExtractor({required this.loader})
+    : super(rgbaLoader: loader);
 
   final Future<Uint8List?> Function(String normalizedUrl) loader;
   final List<String?> requestedUrls = <String?>[];
@@ -181,28 +180,28 @@ bool _hasDecoratedBoxShadow(WidgetTester tester, Finder root) {
 void main() {
   group('BiliBeatsTokens & BiliBeatsLayout Liquid Glass tokens', () {
     test('define exact Light & Dark glass token and layout values', () {
-      expect(BiliBeatsTokens.light.glassFill, const Color(0xB8FFFFFF));
-      expect(BiliBeatsTokens.light.glassFillDense, const Color(0xE8FBFBFD));
-      expect(BiliBeatsTokens.light.glassFillSubtle, const Color(0x9EFFFFFF));
-      expect(BiliBeatsTokens.light.glassSpecularTop, const Color(0xE6FFFFFF));
+      expect(BiliBeatsTokens.light.glassFill, const Color(0xE6FFFFFF));
+      expect(BiliBeatsTokens.light.glassFillDense, const Color(0xF2FFFFFF));
+      expect(BiliBeatsTokens.light.glassFillSubtle, const Color(0xE6F7F7F8));
+      expect(BiliBeatsTokens.light.glassSpecularTop, const Color(0xCCFFFFFF));
       expect(
         BiliBeatsTokens.light.glassSpecularBottom,
-        const Color(0x4DFFFFFF),
+        const Color(0x33FFFFFF),
       );
-      expect(BiliBeatsTokens.light.glassInnerGlow, const Color(0x52FFFFFF));
-      expect(BiliBeatsTokens.light.glassShadow, const Color(0x1F0F172A));
+      expect(BiliBeatsTokens.light.glassInnerGlow, const Color(0x33FFFFFF));
+      expect(BiliBeatsTokens.light.glassShadow, const Color(0x1A000000));
 
-      expect(BiliBeatsTokens.dark.glassFill, const Color(0xA61A1A22));
-      expect(BiliBeatsTokens.dark.glassFillDense, const Color(0xE01C1C24));
-      expect(BiliBeatsTokens.dark.glassFillSubtle, const Color(0x8822222C));
-      expect(BiliBeatsTokens.dark.glassSpecularTop, const Color(0x4DFFFFFF));
-      expect(BiliBeatsTokens.dark.glassSpecularBottom, const Color(0x18FFFFFF));
-      expect(BiliBeatsTokens.dark.glassInnerGlow, const Color(0x1AFFFFFF));
+      expect(BiliBeatsTokens.dark.glassFill, const Color(0xF01C1C1E));
+      expect(BiliBeatsTokens.dark.glassFillDense, const Color(0xF52C2C2E));
+      expect(BiliBeatsTokens.dark.glassFillSubtle, const Color(0xEB1C1C1E));
+      expect(BiliBeatsTokens.dark.glassSpecularTop, const Color(0x42FFFFFF));
+      expect(BiliBeatsTokens.dark.glassSpecularBottom, const Color(0x14FFFFFF));
+      expect(BiliBeatsTokens.dark.glassInnerGlow, const Color(0x0DFFFFFF));
       expect(BiliBeatsTokens.dark.glassShadow, const Color(0x66000000));
 
       expect(BiliBeatsLayout.islandMargin, 12.0);
       expect(BiliBeatsLayout.islandRadius, 20.0);
-      expect(BiliBeatsLayout.dockRadius, 22.0);
+      expect(BiliBeatsLayout.dockRadius, 38.0);
       expect(BiliBeatsLayout.capsuleHeight, 44.0);
       expect(BiliBeatsLayout.playerBarHeight, 76.0);
       expect(BiliBeatsLayout.glassBlurSigma, 24.0);
@@ -302,8 +301,8 @@ void main() {
     test(
       'maintains WCAG AA >= 4.5:1 contrast for textPrimary over glass fills',
       () {
-        const lightCanvas = Color(0xFFF4F5F8);
-        const darkCanvas = Color(0xFF0A0B0F);
+        final lightCanvas = BiliBeatsTokens.light.bgCanvas;
+        final darkCanvas = BiliBeatsTokens.dark.bgCanvas;
 
         for (final entry in <(String, Color, Color, Color)>[
           (
@@ -379,6 +378,59 @@ void main() {
     );
   });
 
+  test('glass keeps secondary labels readable over extreme backdrops', () {
+    for (final (tokens, backdrop) in [
+      (BiliBeatsTokens.light, Colors.black),
+      (BiliBeatsTokens.dark, Colors.white),
+    ]) {
+      for (final fill in [
+        tokens.glassFill,
+        tokens.glassFillSubtle,
+        tokens.glassFillDense,
+      ]) {
+        final base = Color.alphaBlend(fill, backdrop);
+        final lit = Color.alphaBlend(tokens.glassInnerGlow, base);
+        expect(
+          _contrastRatio(tokens.textSecondary, base),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          _contrastRatio(tokens.textSecondary, lit),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+    }
+  });
+
+  testWidgets(
+    'increased system contrast replaces glass blur with an opaque surface',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: BiliBeatsTheme.dark(),
+          home: const MediaQuery(
+            data: MediaQueryData(highContrast: true),
+            child: Center(
+              child: LiquidGlassSurface(
+                reducedMotion: false,
+                child: SizedBox.square(dimension: 80),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(
+        _hasFilledDecoratedBox(
+          tester,
+          find.byType(LiquidGlassSurface),
+          BiliBeatsTokens.dark.bgElevated,
+        ),
+        isTrue,
+      );
+    },
+  );
+
   group('LiquidGlassSurface', () {
     testWidgets(
       'renders BackdropFilter in immersive and standard modes (grouped and standalone)',
@@ -419,7 +471,8 @@ void main() {
             expect(
               renderFilter.backdropKey != null,
               grouped,
-              reason: 'backdropKey presence mismatch for mode=$mode grouped=$grouped',
+              reason:
+                  'backdropKey presence mismatch for mode=$mode grouped=$grouped',
             );
             expect(
               _hasFilledDecoratedBox(
@@ -1198,33 +1251,33 @@ void main() {
   });
 
   group('BiliBeatsShellInsets', () {
-    testWidgets('returns EdgeInsets.zero when absent and provided insets when present', (
-      WidgetTester tester,
-    ) async {
-      EdgeInsets? readInsets;
+    testWidgets(
+      'returns EdgeInsets.zero when absent and provided insets when present',
+      (WidgetTester tester) async {
+        EdgeInsets? readInsets;
 
-      Widget probe() => Builder(
-        builder: (context) {
-          readInsets = BiliBeatsShellInsets.of(context);
-          return const SizedBox.shrink();
-        },
-      );
+        Widget probe() => Builder(
+          builder: (context) {
+            readInsets = BiliBeatsShellInsets.of(context);
+            return const SizedBox.shrink();
+          },
+        );
 
-      await tester.pumpWidget(Directionality(
-        textDirection: TextDirection.ltr,
-        child: probe(),
-      ));
-      expect(readInsets, EdgeInsets.zero);
+        await tester.pumpWidget(
+          Directionality(textDirection: TextDirection.ltr, child: probe()),
+        );
+        expect(readInsets, EdgeInsets.zero);
 
-      const expected = EdgeInsets.only(top: 68, bottom: 100);
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: BiliBeatsShellInsets(insets: expected, child: probe()),
-        ),
-      );
-      expect(readInsets, expected);
-    });
+        const expected = EdgeInsets.only(top: 68, bottom: 100);
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: BiliBeatsShellInsets(insets: expected, child: probe()),
+          ),
+        );
+        expect(readInsets, expected);
+      },
+    );
 
     testWidgets('updateShouldNotify triggers rebuild only when insets change', (
       WidgetTester tester,

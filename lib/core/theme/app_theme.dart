@@ -5,15 +5,11 @@ import '../design_system/tokens.dart';
 /// Builds crisp Apple Music–inspired Light and Dark [ThemeData] presets
 /// wired to [BiliBeatsTokens].
 abstract final class BiliBeatsTheme {
-  static ThemeData light() => _build(
-    brightness: Brightness.light,
-    tokens: BiliBeatsTokens.light,
-  );
+  static ThemeData light() =>
+      _build(brightness: Brightness.light, tokens: BiliBeatsTokens.light);
 
-  static ThemeData dark() => _build(
-    brightness: Brightness.dark,
-    tokens: BiliBeatsTokens.dark,
-  );
+  static ThemeData dark() =>
+      _build(brightness: Brightness.dark, tokens: BiliBeatsTokens.dark);
 
   static ThemeData _build({
     required Brightness brightness,
@@ -31,7 +27,7 @@ abstract final class BiliBeatsTheme {
       secondaryContainer: tokens.bgSurface,
       onSecondaryContainer: tokens.textPrimary,
       error: tokens.errorText,
-      onError: Colors.white,
+      onError: isDark ? const Color(0xFF1D1D1F) : Colors.white,
       surface: tokens.bgCanvas,
       onSurface: tokens.textPrimary,
       surfaceContainerLowest: tokens.bgCanvas,
@@ -44,19 +40,22 @@ abstract final class BiliBeatsTheme {
       outlineVariant: tokens.hairline,
       shadow: tokens.shadowColor,
       scrim: Colors.black54,
-      inverseSurface: isDark ? BiliBeatsTokens.light.bgElevated : BiliBeatsTokens.dark.bgElevated,
-      onInverseSurface: isDark ? BiliBeatsTokens.light.textPrimary : BiliBeatsTokens.dark.textPrimary,
-      inversePrimary: isDark ? BiliBeatsTokens.light.accent : BiliBeatsTokens.dark.accent,
+      inverseSurface: isDark
+          ? BiliBeatsTokens.light.bgElevated
+          : BiliBeatsTokens.dark.bgElevated,
+      onInverseSurface: isDark
+          ? BiliBeatsTokens.light.textPrimary
+          : BiliBeatsTokens.dark.textPrimary,
+      inversePrimary: isDark
+          ? BiliBeatsTokens.light.accent
+          : BiliBeatsTokens.dark.accent,
     );
 
     final baseText = isDark
         ? Typography.material2021().white
         : Typography.material2021().black;
     final textTheme = baseText
-        .apply(
-          bodyColor: tokens.textPrimary,
-          displayColor: tokens.textPrimary,
-        )
+        .apply(bodyColor: tokens.textPrimary, displayColor: tokens.textPrimary)
         .copyWith(
           headlineMedium: baseText.headlineMedium?.copyWith(
             fontSize: 28,

@@ -31,6 +31,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get searchPlaceholder => '搜索歌曲、歌手或粘贴 BV 号';
 
   @override
+  String get clearSearch => '清除搜索';
+
+  @override
   String get themeToggleTooltip => '切换浅色/深色外观';
 
   @override
@@ -159,6 +162,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get queueClear => '清空';
 
   @override
+  String get queueClearTitle => '清空播放队列？';
+
+  @override
+  String get queueClearMessage => '队列中的曲目将全部移除，资料库和歌单不受影响。';
+
+  @override
   String get queueRemoveItem => '移除';
 
   @override
@@ -189,6 +198,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get searchDirectLabel => '直达视频';
+
+  @override
+  String get searchVersionOriginal => '原唱';
+
+  @override
+  String get searchVersionCover => '翻唱';
+
+  @override
+  String get searchVersionLive => '现场版';
+
+  @override
+  String get searchVersionInstrumental => '纯音乐';
+
+  @override
+  String get searchVersionAccompaniment => '伴奏';
+
+  @override
+  String get searchVersionPiano => '钢琴';
+
+  @override
+  String get searchVersionFingerstyle => '指弹';
+
+  @override
+  String get searchVersionRemix => '混音';
 
   @override
   String searchPartCount(int count) {
@@ -865,29 +898,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String lyricsSourceLabel(String source) {
     return '来源：$source';
   }
-
-  @override
-  String get lyricsOffsetLabel => '时间偏移';
-
-  @override
-  String lyricsOffsetValue(String value) {
-    return '$value ms';
-  }
-
-  @override
-  String get lyricsOffsetDecrease => '-200ms';
-
-  @override
-  String get lyricsOffsetIncrease => '+200ms';
-
-  @override
-  String get lyricsOffsetDecreaseTooltip => '延后 200 毫秒';
-
-  @override
-  String get lyricsOffsetIncreaseTooltip => '提前 200 毫秒';
-
-  @override
-  String get lyricsOffsetResetTooltip => '重置偏移为 0 毫秒';
 
   @override
   String get lyricsNoTrack => '播放一首歌曲以查看同步歌词';

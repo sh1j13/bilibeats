@@ -31,6 +31,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchPlaceholder => 'Search tracks, artists, or paste a BV ID';
 
   @override
+  String get clearSearch => 'Clear search';
+
+  @override
   String get themeToggleTooltip => 'Switch light/dark appearance';
 
   @override
@@ -157,7 +160,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Play a track or add it to the queue to manage it here';
 
   @override
-  String get queueClear => 'Clear';
+  String get queueClear => 'Clear All';
+
+  @override
+  String get queueClearTitle => 'Clear the play queue?';
+
+  @override
+  String get queueClearMessage =>
+      'All tracks will be removed from the queue. Your library and playlists won’t change.';
 
   @override
   String get queueRemoveItem => 'Remove';
@@ -191,6 +201,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchDirectLabel => 'Direct Video';
+
+  @override
+  String get searchVersionOriginal => 'Original';
+
+  @override
+  String get searchVersionCover => 'Cover';
+
+  @override
+  String get searchVersionLive => 'Live';
+
+  @override
+  String get searchVersionInstrumental => 'Instrumental';
+
+  @override
+  String get searchVersionAccompaniment => 'Backing track';
+
+  @override
+  String get searchVersionPiano => 'Piano';
+
+  @override
+  String get searchVersionFingerstyle => 'Fingerstyle';
+
+  @override
+  String get searchVersionRemix => 'Remix';
 
   @override
   String searchPartCount(int count) {
@@ -889,29 +923,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String lyricsSourceLabel(String source) {
     return 'Source: $source';
   }
-
-  @override
-  String get lyricsOffsetLabel => 'Timing Offset';
-
-  @override
-  String lyricsOffsetValue(String value) {
-    return '$value ms';
-  }
-
-  @override
-  String get lyricsOffsetDecrease => '-200ms';
-
-  @override
-  String get lyricsOffsetIncrease => '+200ms';
-
-  @override
-  String get lyricsOffsetDecreaseTooltip => 'Delay lyrics by 200ms';
-
-  @override
-  String get lyricsOffsetIncreaseTooltip => 'Advance lyrics by 200ms';
-
-  @override
-  String get lyricsOffsetResetTooltip => 'Reset offset to 0ms';
 
   @override
   String get lyricsNoTrack => 'Play a track to view synced lyrics';

@@ -11,10 +11,13 @@ import '../../core/bridge/bridge_session.dart';
 import '../../core/design_system/tokens.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
+import '../music/matched_track_artwork.dart';
+import '../music/song_display.dart';
 import '../utils/formatters.dart';
 import '../utils/local_toast.dart';
 import '../utils/lyrics_clock.dart';
 import 'artwork_image.dart';
+import 'bili_glass.dart';
 import 'liquid_glass_surface.dart';
 
 /// Persistent frosted bottom playback bar driving transport, local
@@ -388,6 +391,17 @@ class _PlayerBarState extends ConsumerState<PlayerBar>
     final prefs = ref.watch(appPreferencesProvider).value;
 
     final track = _activeTrack(queue);
+    final preferredCoverUrl = track == null
+        ? null
+        : ref.watch(
+            matchedTrackArtworkProvider.select((artwork) => artwork[track.id]),
+          );
+    final songDisplay = track == null
+        ? null
+        : ref.watch(
+                matchedTrackDisplayProvider.select((songs) => songs[track.id]),
+              ) ??
+              describeTrack(track);
     final isLiked = track != null && likedIds.contains(trackIdKey(track.id));
     final playbackState = states?.playback ?? PlaybackState.idle;
     final isBusy =
@@ -416,17 +430,23 @@ class _PlayerBarState extends ConsumerState<PlayerBar>
 
     final barContent = LayoutBuilder(
       builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 800;
+        final isCompact = constraints.maxWidth < 760;
         final volumeWidth = isCompact ? 76.0 : 96.0;
+        const controlSize = Size.square(BiliBeatsLayout.chromeControlHeight);
+        final seekLabelWidth =
+            (MediaQuery.textScalerOf(context).scale(11) * 4.3)
+                .clamp(40.0, 64.0)
+                .toDouble();
 
-        return LiquidGlassSurface(
+        return BiliGlass(
           variant: widget.isLyricsOpen
               ? LiquidGlassVariant.darkOverlay
               : LiquidGlassVariant.island,
-          borderRadius: BorderRadius.circular(BiliBeatsLayout.dockRadius),
+          frosted: true,
+          borderRadius: BiliBeatsRadii.borderPill,
           useBackdropGroup: !useOverlayBackdrop,
           padding: EdgeInsets.symmetric(
-            horizontal: isCompact ? tokens.spaceMd : tokens.spaceLg,
+            horizontal: isCompact ? tokens.spaceLg : tokens.spaceXl,
           ),
           child: SizedBox(
             height: BiliBeatsLayout.playerBarHeight,
@@ -437,6 +457,8 @@ class _PlayerBarState extends ConsumerState<PlayerBar>
                   flex: 3,
                   child: _NowPlayingCluster(
                     track: track,
+                    preferredCoverUrl: preferredCoverUrl,
+                    songDisplay: songDisplay,
                     isLiked: isLiked,
                     l10n: l10n,
                     tokens: tokens,
@@ -470,12 +492,11 @@ class _PlayerBarState extends ConsumerState<PlayerBar>
                             tooltip: _playModeLabel(l10n, playMode),
                             onPressed: () => _cyclePlayMode(playMode),
                             iconSize: 18,
-                            constraints: const BoxConstraints.tightFor(
-                              width: 32,
-                              height: 32,
-                            ),
                             padding: EdgeInsets.zero,
                             style: IconButton.styleFrom(
+                              minimumSize: controlSize,
+                              fixedSize: controlSize,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               foregroundColor: playMode == PlayMode.sequential
                                   ? tokens.textSecondary
                                   : tokens.accent,
@@ -489,12 +510,11 @@ class _PlayerBarState extends ConsumerState<PlayerBar>
                             onPressed: () =>
                                 unawaited(_invoke((s) => s.prevTrack())),
                             iconSize: 22,
-                            constraints: const BoxConstraints.tightFor(
-                              width: 34,
-                              height: 34,
-                            ),
                             padding: EdgeInsets.zero,
                             style: IconButton.styleFrom(
+                              minimumSize: controlSize,
+                              fixedSize: controlSize,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               foregroundColor: tokens.textPrimary,
                             ),
                             icon: const Icon(Icons.skip_previous_rounded),
@@ -518,12 +538,11 @@ class _PlayerBarState extends ConsumerState<PlayerBar>
                             onPressed: () =>
                                 unawaited(_invoke((s) => s.nextTrack())),
                             iconSize: 22,
-                            constraints: const BoxConstraints.tightFor(
-                              width: 34,
-                              height: 34,
-                            ),
                             padding: EdgeInsets.zero,
                             style: IconButton.styleFrom(
+                              minimumSize: controlSize,
+                              fixedSize: controlSize,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               foregroundColor: tokens.textPrimary,
                             ),
                             icon: const Icon(Icons.skip_next_rounded),
@@ -534,7 +553,7 @@ class _PlayerBarState extends ConsumerState<PlayerBar>
                       Row(
                         children: <Widget>[
                           SizedBox(
-                            width: 40,
+                            width: seekLabelWidth,
                             child: Text(
                               formatDurationMs(effectivePosMs),
                               textAlign: TextAlign.end,
@@ -583,7 +602,7 @@ class _PlayerBarState extends ConsumerState<PlayerBar>
                           ),
                           SizedBox(width: tokens.spaceSm),
                           SizedBox(
-                            width: 40,
+                            width: seekLabelWidth,
                             child: Text(
                               formatDurationMs(durationMs),
                               textAlign: TextAlign.start,
@@ -614,13 +633,14 @@ class _PlayerBarState extends ConsumerState<PlayerBar>
                         key: PlayerBar.lyricsButtonKey,
                         tooltip: l10n.playerLyrics,
                         onPressed: widget.onOpenLyrics,
+                        isSelected: widget.isLyricsOpen,
+                        selectedIcon: const Icon(Icons.lyrics_rounded),
                         iconSize: 19,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 32,
-                          height: 32,
-                        ),
                         padding: EdgeInsets.zero,
                         style: IconButton.styleFrom(
+                          minimumSize: controlSize,
+                          fixedSize: controlSize,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           backgroundColor: widget.isLyricsOpen
                               ? tokens.accentSoft
                               : Colors.transparent,
@@ -635,13 +655,13 @@ class _PlayerBarState extends ConsumerState<PlayerBar>
                         key: PlayerBar.queueButtonKey,
                         tooltip: l10n.playerQueue,
                         onPressed: widget.onToggleQueue,
+                        isSelected: widget.isQueueOpen,
                         iconSize: 20,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 32,
-                          height: 32,
-                        ),
                         padding: EdgeInsets.zero,
                         style: IconButton.styleFrom(
+                          minimumSize: controlSize,
+                          fixedSize: controlSize,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           backgroundColor: widget.isQueueOpen
                               ? tokens.accentSoft
                               : Colors.transparent,
@@ -659,12 +679,11 @@ class _PlayerBarState extends ConsumerState<PlayerBar>
                             : l10n.playerMute,
                         onPressed: _toggleMute,
                         iconSize: 19,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 32,
-                          height: 32,
-                        ),
                         padding: EdgeInsets.zero,
                         style: IconButton.styleFrom(
+                          minimumSize: controlSize,
+                          fixedSize: controlSize,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           foregroundColor: tokens.textSecondary,
                         ),
                         icon: Icon(_volumeIcon(_volume)),
@@ -708,6 +727,8 @@ class _PlayerBarState extends ConsumerState<PlayerBar>
 class _NowPlayingCluster extends StatelessWidget {
   const _NowPlayingCluster({
     required this.track,
+    required this.preferredCoverUrl,
+    required this.songDisplay,
     required this.isLiked,
     required this.l10n,
     required this.tokens,
@@ -716,6 +737,8 @@ class _NowPlayingCluster extends StatelessWidget {
   });
 
   final Track? track;
+  final String? preferredCoverUrl;
+  final SongDisplay? songDisplay;
   final bool isLiked;
   final AppLocalizations l10n;
   final BiliBeatsTokens tokens;
@@ -738,9 +761,12 @@ class _NowPlayingCluster extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   ArtworkImage(
-                    url: active?.coverUrl,
-                    size: 46,
-                    borderRadius: tokens.radiusSm,
+                    url: preferredCoverUrl ?? active?.coverUrl,
+                    fallbackUrl: preferredCoverUrl == null
+                        ? null
+                        : active?.coverUrl,
+                    size: 48,
+                    borderRadius: tokens.radiusMd,
                   ),
                   SizedBox(width: tokens.spaceMd),
                   Flexible(
@@ -750,7 +776,7 @@ class _NowPlayingCluster extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
                         Text(
-                          active?.title ?? l10n.playerNoTrack,
+                          songDisplay?.title ?? l10n.playerNoTrack,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -763,7 +789,7 @@ class _NowPlayingCluster extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          active?.artist.name ?? l10n.playerNoArtist,
+                          songDisplay?.artist ?? l10n.playerNoArtist,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -817,38 +843,38 @@ class _PlayPauseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: tokens.accent,
-        shape: const CircleBorder(),
-        child: InkWell(
-          onTap: onPressed,
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: 36,
-            height: 36,
-            child: Center(
-              child: isBusy
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
-                    )
-                  : Icon(
-                      isPlaying
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
-                      size: 22,
-                      color: Colors.white,
-                    ),
+    final onPrimary = Theme.of(context).colorScheme.onPrimary;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      padding: EdgeInsets.zero,
+      style:
+          IconButton.styleFrom(
+            fixedSize: const Size.square(BiliBeatsLayout.chromeControlHeight),
+            minimumSize: const Size.square(BiliBeatsLayout.chromeControlHeight),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            backgroundColor: tokens.accent,
+            foregroundColor: onPrimary,
+          ).copyWith(
+            side: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.focused)
+                  ? BorderSide(color: tokens.textPrimary, width: 2)
+                  : BorderSide.none,
             ),
           ),
-        ),
-      ),
+      icon: isBusy
+          ? SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: onPrimary,
+              ),
+            )
+          : Icon(
+              isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              size: 22,
+            ),
     );
   }
 }

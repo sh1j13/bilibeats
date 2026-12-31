@@ -33,6 +33,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: any
+  characters: ^1.4.1
   material_ui: ^1.1.0
 
   # The following adds the Cupertino Icons font to your application.
@@ -43,6 +44,13 @@ dependencies:
   bilibeats_bridge:
     path: rust_builder
   qr: ^4.0.1
+  real_liquid_glass: ^0.3.0
+
+# macOS NSGlassEffectView.cornerRadius does not clip the rectangular glass
+# plate, so the player capsule ends need the patched host mask in this copy.
+dependency_overrides:
+  real_liquid_glass:
+    path: third_party/real_liquid_glass
 
 dev_dependencies:
   flutter_test:

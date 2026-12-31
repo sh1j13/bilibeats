@@ -11,6 +11,7 @@ import 'package:bilibeats/core/theme/app_theme.dart';
 import 'package:bilibeats/features/lyrics/lyrics_overlay.dart';
 import 'package:bilibeats/shared/shaders/fluid_glow_background.dart';
 import 'package:bilibeats/shared/utils/local_toast.dart';
+import 'package:bilibeats/shared/widgets/artwork_image.dart';
 import 'package:bilibeats/shared/widgets/player_bar.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -76,13 +77,10 @@ class _FakeBridgeApi implements RustLibApi {
 
   final List<Track> liked = [];
   final List<BigInt> seekCalls = [];
-  final List<({String bvid, String cid, int offsetMs})> offsetCalls = [];
   int prevCalls = 0;
   int nextCalls = 0;
   int togglePauseCalls = 0;
   Object? seekError;
-  Object? offsetError;
-  Completer<int>? offsetGate;
   Object? transportError;
   Object? toggleLikeError;
   AppPreferences prefs = const AppPreferences(
@@ -384,16 +382,7 @@ class _FakeBridgeApi implements RustLibApi {
     required String bvid,
     required String cid,
     required int offsetMs,
-  }) async {
-    offsetCalls.add((bvid: bvid, cid: cid, offsetMs: offsetMs));
-    final err = offsetError;
-    if (err != null) throw err;
-    final gate = offsetGate;
-    if (gate != null) {
-      return gate.future;
-    }
-    return offsetMs.clamp(-10000, 10000);
-  }
+  }) async => offsetMs.clamp(-10000, 10000);
 
   @override
   Future<ListeningStats> crateApiGetListeningStats() async => ListeningStats(
@@ -468,7 +457,9 @@ LyricsDocument _longLyrics({int count = 30, int stepMs = 2000}) {
 }
 
 bool _isLineActive(WidgetTester tester, int index) {
-  final semantics = tester.getSemantics(find.byKey(LyricsOverlay.lineKey(index)));
+  final semantics = tester.getSemantics(
+    find.byKey(LyricsOverlay.lineKey(index)),
+  );
   return semantics.flagsCollection.isSelected == Tristate.isTrue;
 }
 
@@ -533,6 +524,11 @@ void main() {
       expect(find.text('First line glowing softly'), findsOneWidget);
       expect(find.text('Second line rides the beat'), findsOneWidget);
       expect(find.text('Third line echoes through space'), findsOneWidget);
+      final lineRect = tester.getRect(find.byKey(LyricsOverlay.lineKey(0)));
+      final lyricTextRect = tester.getRect(
+        find.text('First line glowing softly'),
+      );
+      expect((lyricTextRect.center.dx - lineRect.center.dx).abs(), lessThan(4));
       expect(_isLineActive(tester, 0), isFalse);
       expect(_isLineActive(tester, 1), isFalse);
       expect(_isLineActive(tester, 2), isFalse);
@@ -600,65 +596,69 @@ void main() {
     },
   );
 
-  testWidgets('tapping any lyric line calls seekMs and surfaces errors via toast', (
-    tester,
-  ) async {
-    await _setSurfaceSize(tester, const Size(1280, 800));
-    final api = _FakeBridgeApi();
-    addTearDown(api.close);
+  testWidgets(
+    'tapping any lyric line calls seekMs and surfaces errors via toast',
+    (tester) async {
+      await _setSurfaceSize(tester, const Size(1280, 800));
+      final api = _FakeBridgeApi();
+      addTearDown(api.close);
 
-    final container = ProviderContainer(
-      overrides: [
-        bridgeSessionProvider.overrideWith((ref) {
-          final session = BridgeSession(
-            api: api,
-            onInit: () async {},
-            onDispose: () {},
-          );
-          ref.onDispose(() {
-            unawaited(session.dispose());
-          });
-          return session;
-        }),
-      ],
-    );
-    addTearDown(container.dispose);
+      final container = ProviderContainer(
+        overrides: [
+          bridgeSessionProvider.overrideWith((ref) {
+            final session = BridgeSession(
+              api: api,
+              onInit: () async {},
+              onDispose: () {},
+            );
+            ref.onDispose(() {
+              unawaited(session.dispose());
+            });
+            return session;
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
 
-    await tester.pumpWidget(
-      _wrapOverlay(
-        api: api,
-        container: container,
-        child: LyricsOverlay(onClose: () {}),
-      ),
-    );
-    await tester.pump();
+      await tester.pumpWidget(
+        _wrapOverlay(
+          api: api,
+          container: container,
+          child: LyricsOverlay(onClose: () {}),
+        ),
+      );
+      await tester.pump();
 
-    api.queueController.add(
-      QueueSnapshot(
-        items: [_track()],
-        currentIndex: BigInt.zero,
-        positionMs: BigInt.zero,
-        playMode: PlayMode.sequential,
-      ),
-    );
-    api.lyricsController.add(_sampleLyrics());
-    await tester.pump();
+      api.queueController.add(
+        QueueSnapshot(
+          items: [_track()],
+          currentIndex: BigInt.zero,
+          positionMs: BigInt.zero,
+          playMode: PlayMode.sequential,
+        ),
+      );
+      api.lyricsController.add(_sampleLyrics());
+      await tester.pump();
 
-    await tester.tap(find.byKey(LyricsOverlay.lineKey(2)));
-    await tester.pump();
-    expect(api.seekCalls, [BigInt.from(10000)]);
+      await tester.tap(find.byKey(LyricsOverlay.lineKey(2)));
+      await tester.pump();
+      expect(api.seekCalls, [BigInt.from(10000)]);
 
-    api.seekError = const BridgeError(code: 'seek_err', message: 'seek failed');
-    await tester.tap(find.byKey(LyricsOverlay.lineKey(1)));
-    await tester.pump();
-    final toast = container.read(localToastProvider);
-    expect(toast, isNotNull);
-    expect(toast!.event.level, ToastLevel.error);
-    expect(toast.event.message, contains('seek failed'));
+      api.seekError = const BridgeError(
+        code: 'seek_err',
+        message: 'seek failed',
+      );
+      await tester.tap(find.byKey(LyricsOverlay.lineKey(1)));
+      await tester.pump();
+      final toast = container.read(localToastProvider);
+      expect(toast, isNotNull);
+      expect(toast!.event.level, ToastLevel.error);
+      expect(toast.event.message, contains('seek failed'));
 
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
-  });
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    },
+  );
 
   testWidgets(
     'shows translation toggle only when translations exist and toggles subtitles',
@@ -699,46 +699,69 @@ void main() {
     },
   );
 
-  testWidgets('renders clean empty/instrumental state when lyrics are null or empty', (
-    tester,
-  ) async {
-    await _setSurfaceSize(tester, const Size(1280, 800));
-    final api = _FakeBridgeApi();
-    addTearDown(api.close);
+  testWidgets(
+    'renders clean empty/instrumental state when lyrics are null or empty',
+    (tester) async {
+      await _setSurfaceSize(tester, const Size(1280, 800));
+      final api = _FakeBridgeApi();
+      addTearDown(api.close);
 
-    await tester.pumpWidget(
-      _wrapOverlay(
-        api: api,
-        child: LyricsOverlay(onClose: () {}),
-      ),
-    );
-    await tester.pump();
+      await tester.pumpWidget(
+        _wrapOverlay(
+          api: api,
+          child: LyricsOverlay(onClose: () {}),
+        ),
+      );
+      await tester.pump();
 
-    expect(find.byKey(LyricsOverlay.emptyStateKey), findsOneWidget);
-    expect(find.text('No lyrics available'), findsOneWidget);
-    expect(find.text('Play a track to view synced lyrics'), findsOneWidget);
+      expect(find.byKey(LyricsOverlay.emptyStateKey), findsOneWidget);
+      expect(find.text('No lyrics available'), findsOneWidget);
+      expect(find.text('Play a track to view synced lyrics'), findsOneWidget);
 
-    api.queueController.add(
-      QueueSnapshot(
-        items: [_track(title: 'Ambient Rain')],
-        currentIndex: BigInt.zero,
-        positionMs: BigInt.zero,
-        playMode: PlayMode.sequential,
-      ),
-    );
-    api.lyricsController.add(
-      const LyricsDocument(source: 'bili', lines: [], offsetMs: 0),
-    );
-    await tester.pump();
+      api.queueController.add(
+        QueueSnapshot(
+          items: [_track(title: 'Ambient Rain')],
+          currentIndex: BigInt.zero,
+          positionMs: BigInt.zero,
+          playMode: PlayMode.sequential,
+        ),
+      );
+      api.lyricsController.add(
+        const LyricsDocument(source: 'bili', lines: [], offsetMs: 0),
+      );
+      await tester.pump();
 
-    expect(find.byKey(LyricsOverlay.emptyStateKey), findsOneWidget);
-    expect(find.text('Ambient Rain'), findsOneWidget);
-    expect(find.text('No lyrics available'), findsOneWidget);
-    expect(find.byKey(LyricsOverlay.translationToggleKey), findsNothing);
+      expect(find.byKey(LyricsOverlay.emptyStateKey), findsOneWidget);
+      expect(find.text('Ambient Rain'), findsOneWidget);
+      expect(find.text('No lyrics available'), findsOneWidget);
 
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
-  });
+      api.queueController.add(
+        QueueSnapshot(
+          items: [
+            _track(title: '【Hi-Res无损】邓紫棋-唯一「你真的懂唯一的定义」', artist: '索性自挂东南枝'),
+          ],
+          currentIndex: BigInt.zero,
+          positionMs: BigInt.zero,
+          playMode: PlayMode.sequential,
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('唯一「你真的懂唯一的定义」'), findsOneWidget);
+      expect(find.text('邓紫棋'), findsOneWidget);
+      expect(find.text('索性自挂东南枝'), findsNothing);
+      final artworkRect = tester.getRect(find.byType(ArtworkImage).first);
+      final titleRect = tester.getRect(find.text('唯一「你真的懂唯一的定义」'));
+      final artistRect = tester.getRect(find.text('邓紫棋'));
+      expect((titleRect.center.dx - artworkRect.center.dx).abs(), lessThan(8));
+      expect((artistRect.center.dx - artworkRect.center.dx).abs(), lessThan(8));
+      expect(find.text('【Hi-Res无损】邓紫棋-唯一「你真的懂唯一的定义」'), findsNothing);
+      expect(find.byKey(LyricsOverlay.translationToggleKey), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    },
+  );
 
   testWidgets(
     'wires transport controls, like, close, and surfaces command errors to toast',
@@ -830,27 +853,24 @@ void main() {
     'binds FluidGlowBackground to motionMode and freezes when paused, idle, or reduced',
     (tester) async {
       await _setSurfaceSize(tester, const Size(1280, 800));
-      final program = await FragmentProgram.fromAsset('shaders/fluid_glow.frag');
+      final program = await FragmentProgram.fromAsset(
+        'shaders/fluid_glow.frag',
+      );
       final api = _FakeBridgeApi();
       addTearDown(api.close);
 
       await tester.pumpWidget(
         _wrapOverlay(
           api: api,
-          child: LyricsOverlay(
-            onClose: () {},
-            glowProgramOverride: program,
-          ),
+          child: LyricsOverlay(onClose: () {}, glowProgramOverride: program),
         ),
       );
       await tester.pumpAndSettle();
 
       FluidGlowBackground glowWidget() =>
           tester.widget<FluidGlowBackground>(find.byType(FluidGlowBackground));
-      FluidGlowBackgroundState glowState() =>
-          tester.state<FluidGlowBackgroundState>(
-            find.byType(FluidGlowBackground),
-          );
+      FluidGlowBackgroundState glowState() => tester
+          .state<FluidGlowBackgroundState>(find.byType(FluidGlowBackground));
 
       // Default idle: shader loaded, animation frozen.
       expect(glowWidget().reducedMotion, isFalse);
@@ -901,10 +921,7 @@ void main() {
           scopeKey: const ValueKey<String>('scope_standard'),
           api: apiStandard,
           theme: BiliBeatsTheme.light(),
-          child: LyricsOverlay(
-            onClose: () {},
-            glowProgramOverride: program,
-          ),
+          child: LyricsOverlay(onClose: () {}, glowProgramOverride: program),
         ),
       );
       await tester.pump();
@@ -938,10 +955,7 @@ void main() {
           scopeKey: const ValueKey<String>('scope_reduced'),
           api: apiReduced,
           theme: BiliBeatsTheme.light(),
-          child: LyricsOverlay(
-            onClose: () {},
-            glowProgramOverride: program,
-          ),
+          child: LyricsOverlay(onClose: () {}, glowProgramOverride: program),
         ),
       );
       await tester.pump();
@@ -1009,8 +1023,7 @@ void main() {
             QueueSnapshot(
               items: [
                 _track(
-                  title:
-                      'A Very Long Symphonic Title That Wraps Cleanly Across Two Lines',
+                  title: 'A Very Long Symphonic Title That Wraps Cleanly Across Two Lines',
                   artist: 'Very Long Ensemble Artist Name For Overflow Checks',
                 ),
               ],
@@ -1274,143 +1287,47 @@ void main() {
     },
   );
 
-  testWidgets(
-    'adjusts ±200ms lyric offset, resets to 0, guards overlapping writes, and surfaces errors via toast',
-    (tester) async {
-      await _setSurfaceSize(tester, const Size(1280, 800));
-      final api = _FakeBridgeApi();
-      addTearDown(api.close);
+  testWidgets('does not show lyric timing offset controls', (tester) async {
+    await _setSurfaceSize(tester, const Size(1280, 800));
+    final api = _FakeBridgeApi();
+    addTearDown(api.close);
 
-      final container = ProviderContainer(
-        overrides: [
-          bridgeSessionProvider.overrideWith((ref) {
-            final session = BridgeSession(
-              api: api,
-              onInit: () async {},
-              onDispose: () {},
-            );
-            ref.onDispose(() {
-              unawaited(session.dispose());
-            });
-            return session;
-          }),
-        ],
-      );
-      addTearDown(container.dispose);
+    await tester.pumpWidget(
+      _wrapOverlay(
+        api: api,
+        child: LyricsOverlay(onClose: () {}),
+      ),
+    );
+    await tester.pump();
 
-      await tester.pumpWidget(
-        _wrapOverlay(
-          api: api,
-          container: container,
-          child: LyricsOverlay(onClose: () {}),
-        ),
-      );
-      await tester.pump();
+    api.queueController.add(
+      QueueSnapshot(
+        items: [_track(bvid: 'BV1off', cid: '777')],
+        currentIndex: BigInt.zero,
+        positionMs: BigInt.from(4800),
+        playMode: PlayMode.sequential,
+      ),
+    );
+    api.lyricsController.add(_sampleLyrics(offsetMs: 0));
+    api.clockController.add(
+      PlaybackClockAnchor(
+        positionMs: BigInt.from(4800),
+        durationMs: BigInt.from(180000),
+        monotonicAnchorMs: BigInt.zero,
+        isPlaying: false,
+        playbackRate: 1.0,
+      ),
+    );
+    await tester.pump();
 
-      api.queueController.add(
-        QueueSnapshot(
-          items: [_track(bvid: 'BV1off', cid: '777')],
-          currentIndex: BigInt.zero,
-          positionMs: BigInt.from(4800),
-          playMode: PlayMode.sequential,
-        ),
-      );
-      api.lyricsController.add(_sampleLyrics(offsetMs: 0));
-      api.clockController.add(
-        PlaybackClockAnchor(
-          positionMs: BigInt.from(4800),
-          durationMs: BigInt.from(180000),
-          monotonicAnchorMs: BigInt.zero,
-          isPlaying: false,
-          playbackRate: 1.0,
-        ),
-      );
-      await tester.pump();
+    expect(find.text('-200ms'), findsNothing);
+    expect(find.text('+200ms'), findsNothing);
+    expect(find.text('0 ms'), findsNothing);
+    expect(find.byKey(LyricsOverlay.playPauseButtonKey), findsOneWidget);
 
-      expect(find.byKey(LyricsOverlay.offsetBarKey), findsOneWidget);
-      expect(find.text('0 ms'), findsOneWidget);
-      expect(_isLineActive(tester, 0), isTrue);
-
-      // +200ms pushes effective pos from 4800 -> 5000ms, activating line 1 immediately.
-      await tester.tap(find.byKey(LyricsOverlay.offsetIncreaseKey));
-      await tester.pump();
-      expect(api.offsetCalls, [(bvid: 'BV1off', cid: '777', offsetMs: 200)]);
-      expect(find.text('+200 ms'), findsOneWidget);
-      expect(_isLineActive(tester, 1), isTrue);
-
-      // Verify non-zero offset pill text maintains WCAG AAA contrast (>= 7:1)
-      // even over the brightest clamped ambient glow slot (L ≈ 0.14) and 0.40 scrim.
-      final pillDecor = tester
-          .widget<DecoratedBox>(find.byKey(LyricsOverlay.offsetBarKey))
-          .decoration as BoxDecoration;
-      final valueText = tester.widget<Text>(find.text('+200 ms'));
-      const worstGlow = Color(0xFF915D1B); // ~L=0.14 bright clamped glow
-      const overlayCanvas = Color(0xFF0D0D10);
-      final scrimmed = Color.alphaBlend(
-        overlayCanvas.withValues(alpha: 0.40),
-        worstGlow,
-      );
-      final pillBg = Color.alphaBlend(pillDecor.color!, scrimmed);
-      final valueFg = Color.alphaBlend(valueText.style!.color!, pillBg);
-      final lumHi = valueFg.computeLuminance() > pillBg.computeLuminance()
-          ? valueFg.computeLuminance()
-          : pillBg.computeLuminance();
-      final lumLo = valueFg.computeLuminance() > pillBg.computeLuminance()
-          ? pillBg.computeLuminance()
-          : valueFg.computeLuminance();
-      final contrastRatio = (lumHi + 0.05) / (lumLo + 0.05);
-      expect(contrastRatio, greaterThanOrEqualTo(7.0));
-      expect(valueText.style?.color, const Color(0xFFF5F5F7));
-      // Accent border marks non-zero state without sacrificing text contrast.
-      expect(pillDecor.border, isA<Border>());
-      final pillBorder = pillDecor.border! as Border;
-      expect(pillBorder.top.color, isNot(equals(const Color(0xFFF5F5F7).withValues(alpha: 0.18))));
-
-      // -200ms twice -> -200 ms, reverting back to line 0.
-      await tester.tap(find.byKey(LyricsOverlay.offsetDecreaseKey));
-      await tester.pump();
-      await tester.tap(find.byKey(LyricsOverlay.offsetDecreaseKey));
-      await tester.pump();
-      expect(api.offsetCalls.last, (bvid: 'BV1off', cid: '777', offsetMs: -200));
-      expect(find.text('-200 ms'), findsOneWidget);
-      expect(_isLineActive(tester, 0), isTrue);
-
-      // Tapping displayed offset resets to 0 ms.
-      await tester.tap(find.byKey(LyricsOverlay.offsetValueKey));
-      await tester.pump();
-      expect(api.offsetCalls.last, (bvid: 'BV1off', cid: '777', offsetMs: 0));
-      expect(find.text('0 ms'), findsOneWidget);
-
-      // Overlapping write guard ignores second tap while first write is in flight.
-      api.offsetGate = Completer<int>();
-      await tester.tap(find.byKey(LyricsOverlay.offsetIncreaseKey));
-      await tester.pump();
-      final callsBefore = api.offsetCalls.length;
-      await tester.tap(find.byKey(LyricsOverlay.offsetIncreaseKey));
-      await tester.pump();
-      expect(api.offsetCalls.length, callsBefore);
-      api.offsetGate!.complete(200);
-      api.offsetGate = null;
-      await tester.pump();
-      expect(find.text('+200 ms'), findsOneWidget);
-
-      // Error reverts optimistic offset and surfaces localToastProvider error.
-      api.offsetError = const BridgeError(
-        code: 'db_err',
-        message: 'offset write failed',
-      );
-      await tester.tap(find.byKey(LyricsOverlay.offsetIncreaseKey));
-      await tester.pump();
-      expect(find.text('+200 ms'), findsOneWidget);
-      expect(
-        container.read(localToastProvider)?.event.message,
-        contains('offset write failed'),
-      );
-
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump();
-    },
-  );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
 
   testWidgets(
     'clears stale lyrics immediately when currentLyricsProvider emits null on track switch',
@@ -1462,17 +1379,16 @@ void main() {
     'unifies play/pause state across button, background, and ticker when EngineStates says paused',
     (tester) async {
       await _setSurfaceSize(tester, const Size(1280, 800));
-      final program = await FragmentProgram.fromAsset('shaders/fluid_glow.frag');
+      final program = await FragmentProgram.fromAsset(
+        'shaders/fluid_glow.frag',
+      );
       final api = _FakeBridgeApi();
       addTearDown(api.close);
 
       await tester.pumpWidget(
         _wrapOverlay(
           api: api,
-          child: LyricsOverlay(
-            onClose: () {},
-            glowProgramOverride: program,
-          ),
+          child: LyricsOverlay(onClose: () {}, glowProgramOverride: program),
         ),
       );
       await tester.pumpAndSettle();

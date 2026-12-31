@@ -230,7 +230,8 @@ class _FakeBridgeApi implements RustLibApi {
   Future<AuthStatus> crateApiRestoreSession() async => currentAuth;
 
   @override
-  Future<AuthStatus> crateApiLogout() async => const AuthStatus(loggedIn: false);
+  Future<AuthStatus> crateApiLogout() async =>
+      const AuthStatus(loggedIn: false);
 
   @override
   Future<AuthStatus> crateApiAuthStatus() async => currentAuth;
@@ -433,10 +434,7 @@ class _FakeBridgeApi implements RustLibApi {
   );
 }
 
-Widget _wrapApp({
-  required _FakeBridgeApi api,
-  required Widget child,
-}) {
+Widget _wrapApp({required _FakeBridgeApi api, required Widget child}) {
   return ProviderScope(
     overrides: [
       bridgeSessionProvider.overrideWith((ref) {
@@ -471,204 +469,233 @@ void main() {
       final lt = light.extension<BiliBeatsTokens>()!;
       final dt = dark.extension<BiliBeatsTokens>()!;
 
-      expect(lt.bgCanvas, const Color(0xFFFFFFFF));
-      expect(lt.bgSidebar, const Color(0xFFF5F5F7));
-      expect(lt.bgSurface, const Color(0xFFF7F7FA));
+      expect(lt.bgCanvas, const Color(0xFFF5F5F7));
+      expect(lt.bgSidebar, const Color(0xFFEFEFF4));
+      expect(lt.bgSurface, const Color(0xFFFFFFFF));
       expect(lt.bgElevated, const Color(0xFFFFFFFF));
-      expect(lt.accent, const Color(0xFFFA2D48));
+      expect(lt.accent, const Color(0xFFE11D48));
 
-      expect(dt.bgCanvas, const Color(0xFF0D0D10));
-      expect(dt.bgSidebar, const Color(0xFF141418));
-      expect(dt.bgSurface, const Color(0xFF1B1B21));
-      expect(dt.bgElevated, const Color(0xFF23232B));
-      expect(dt.accent, const Color(0xFFFF375F));
-      expect(dt.hairline, Colors.white.withValues(alpha: 0.08));
+      expect(dt.bgCanvas, const Color(0xFF000000));
+      expect(dt.bgSidebar, const Color(0xFF1C1C1E));
+      expect(dt.bgSurface, const Color(0xFF1C1C1E));
+      expect(dt.bgElevated, const Color(0xFF2C2C2E));
+      expect(dt.accent, const Color(0xFFE11D48));
+      expect(dt.hairline, Colors.white.withValues(alpha: 0.12));
 
       expect(lt.copyWith(accent: Colors.blue).accent, Colors.blue);
       final mid = lt.lerp(dt, 0.5);
       expect(mid.bgCanvas, Color.lerp(lt.bgCanvas, dt.bgCanvas, 0.5));
     });
 
-    test('all toast variants meet WCAG AA 4.5:1 contrast in light and dark', () {
-      double linearize(double channel) {
-        return channel <= 0.04045
-            ? channel / 12.92
-            : math.pow((channel + 0.055) / 1.055, 2.4).toDouble();
-      }
-
-      double luminance(Color c) {
-        return 0.2126 * linearize(c.r) +
-            0.7152 * linearize(c.g) +
-            0.0722 * linearize(c.b);
-      }
-
-      double contrastRatio(Color fg, Color bg) {
-        final l1 = math.max(luminance(fg), luminance(bg));
-        final l2 = math.min(luminance(fg), luminance(bg));
-        return (l1 + 0.05) / (l2 + 0.05);
-      }
-
-      for (final (name, tokens) in const [
-        ('light', BiliBeatsTokens.light),
-        ('dark', BiliBeatsTokens.dark),
-      ]) {
+    test('primary controls stay readable in both appearances', () {
+      for (final theme in [BiliBeatsTheme.light(), BiliBeatsTheme.dark()]) {
+        final foreground = theme.colorScheme.onPrimary.computeLuminance();
+        final background = theme.colorScheme.primary.computeLuminance();
         expect(
-          contrastRatio(tokens.toastInfoForeground, tokens.toastInfo),
+          (math.max(foreground, background) + 0.05) /
+              (math.min(foreground, background) + 0.05),
           greaterThanOrEqualTo(4.5),
-          reason: '$name toastInfo contrast must be >= 4.5:1',
-        );
-        expect(
-          contrastRatio(tokens.toastWarningForeground, tokens.toastWarning),
-          greaterThanOrEqualTo(4.5),
-          reason: '$name toastWarning contrast must be >= 4.5:1',
-        );
-        expect(
-          contrastRatio(tokens.toastErrorForeground, tokens.toastError),
-          greaterThanOrEqualTo(4.5),
-          reason: '$name toastError contrast must be >= 4.5:1',
         );
       }
     });
 
-    test('errorText meets WCAG AA 4.5:1 across all light and dark surfaces', () {
-      double linearize(double channel) {
-        return channel <= 0.04045
-            ? channel / 12.92
-            : math.pow((channel + 0.055) / 1.055, 2.4).toDouble();
-      }
+    test(
+      'all toast variants meet WCAG AA 4.5:1 contrast in light and dark',
+      () {
+        double linearize(double channel) {
+          return channel <= 0.04045
+              ? channel / 12.92
+              : math.pow((channel + 0.055) / 1.055, 2.4).toDouble();
+        }
 
-      double luminance(Color c) {
-        return 0.2126 * linearize(c.r) +
-            0.7152 * linearize(c.g) +
-            0.0722 * linearize(c.b);
-      }
+        double luminance(Color c) {
+          return 0.2126 * linearize(c.r) +
+              0.7152 * linearize(c.g) +
+              0.0722 * linearize(c.b);
+        }
 
-      double contrastRatio(Color fg, Color bg) {
-        final l1 = math.max(luminance(fg), luminance(bg));
-        final l2 = math.min(luminance(fg), luminance(bg));
-        return (l1 + 0.05) / (l2 + 0.05);
-      }
+        double contrastRatio(Color fg, Color bg) {
+          final l1 = math.max(luminance(fg), luminance(bg));
+          final l2 = math.min(luminance(fg), luminance(bg));
+          return (l1 + 0.05) / (l2 + 0.05);
+        }
 
-      final lightSurfaces = <String, Color>{
-        'bgCanvas': BiliBeatsTokens.light.bgCanvas,
-        'bgSidebar': BiliBeatsTokens.light.bgSidebar,
-        'bgSurface': BiliBeatsTokens.light.bgSurface,
-        'bgElevated': BiliBeatsTokens.light.bgElevated,
-        'refF5F5F7': const Color(0xFFF5F5F7),
-        'refECECEE': const Color(0xFFECECEE),
-        'refFFFFFF': const Color(0xFFFFFFFF),
-        'refFBFBFD': const Color(0xFFFBFBFD),
-      };
-      for (final entry in lightSurfaces.entries) {
+        for (final (name, tokens) in const [
+          ('light', BiliBeatsTokens.light),
+          ('dark', BiliBeatsTokens.dark),
+        ]) {
+          expect(
+            contrastRatio(tokens.toastInfoForeground, tokens.toastInfo),
+            greaterThanOrEqualTo(4.5),
+            reason: '$name toastInfo contrast must be >= 4.5:1',
+          );
+          expect(
+            contrastRatio(tokens.toastWarningForeground, tokens.toastWarning),
+            greaterThanOrEqualTo(4.5),
+            reason: '$name toastWarning contrast must be >= 4.5:1',
+          );
+          expect(
+            contrastRatio(tokens.toastErrorForeground, tokens.toastError),
+            greaterThanOrEqualTo(4.5),
+            reason: '$name toastError contrast must be >= 4.5:1',
+          );
+        }
+      },
+    );
+
+    test(
+      'errorText meets WCAG AA 4.5:1 across all light and dark surfaces',
+      () {
+        double linearize(double channel) {
+          return channel <= 0.04045
+              ? channel / 12.92
+              : math.pow((channel + 0.055) / 1.055, 2.4).toDouble();
+        }
+
+        double luminance(Color c) {
+          return 0.2126 * linearize(c.r) +
+              0.7152 * linearize(c.g) +
+              0.0722 * linearize(c.b);
+        }
+
+        double contrastRatio(Color fg, Color bg) {
+          final l1 = math.max(luminance(fg), luminance(bg));
+          final l2 = math.min(luminance(fg), luminance(bg));
+          return (l1 + 0.05) / (l2 + 0.05);
+        }
+
+        final lightSurfaces = <String, Color>{
+          'bgCanvas': BiliBeatsTokens.light.bgCanvas,
+          'bgSidebar': BiliBeatsTokens.light.bgSidebar,
+          'bgSurface': BiliBeatsTokens.light.bgSurface,
+          'bgElevated': BiliBeatsTokens.light.bgElevated,
+          'refF5F5F7': const Color(0xFFF5F5F7),
+          'refECECEE': const Color(0xFFECECEE),
+          'refFFFFFF': const Color(0xFFFFFFFF),
+          'refFBFBFD': const Color(0xFFFBFBFD),
+        };
+        for (final entry in lightSurfaces.entries) {
+          expect(
+            contrastRatio(BiliBeatsTokens.light.errorText, entry.value),
+            greaterThanOrEqualTo(4.5),
+            reason: 'light errorText on ${entry.key} must be >= 4.5:1',
+          );
+        }
+
+        final darkSurfaces = <String, Color>{
+          'bgCanvas': BiliBeatsTokens.dark.bgCanvas,
+          'bgSidebar': BiliBeatsTokens.dark.bgSidebar,
+          'bgSurface': BiliBeatsTokens.dark.bgSurface,
+          'bgElevated': BiliBeatsTokens.dark.bgElevated,
+          'ref0D0D10': const Color(0xFF0D0D10),
+          'ref141418': const Color(0xFF141418),
+          'ref1B1B21': const Color(0xFF1B1B21),
+          'ref23232B': const Color(0xFF23232B),
+        };
+        for (final entry in darkSurfaces.entries) {
+          expect(
+            contrastRatio(BiliBeatsTokens.dark.errorText, entry.value),
+            greaterThanOrEqualTo(4.5),
+            reason: 'dark errorText on ${entry.key} must be >= 4.5:1',
+          );
+        }
+
         expect(
-          contrastRatio(BiliBeatsTokens.light.errorText, entry.value),
-          greaterThanOrEqualTo(4.5),
-          reason: 'light errorText on ${entry.key} must be >= 4.5:1',
-        );
-      }
-
-      final darkSurfaces = <String, Color>{
-        'bgCanvas': BiliBeatsTokens.dark.bgCanvas,
-        'bgSidebar': BiliBeatsTokens.dark.bgSidebar,
-        'bgSurface': BiliBeatsTokens.dark.bgSurface,
-        'bgElevated': BiliBeatsTokens.dark.bgElevated,
-        'ref0D0D10': const Color(0xFF0D0D10),
-        'ref141418': const Color(0xFF141418),
-        'ref1B1B21': const Color(0xFF1B1B21),
-        'ref23232B': const Color(0xFF23232B),
-      };
-      for (final entry in darkSurfaces.entries) {
-        expect(
-          contrastRatio(BiliBeatsTokens.dark.errorText, entry.value),
-          greaterThanOrEqualTo(4.5),
-          reason: 'dark errorText on ${entry.key} must be >= 4.5:1',
-        );
-      }
-
-      expect(
-        BiliBeatsTheme.light().colorScheme.error,
-        BiliBeatsTokens.light.errorText,
-      );
-      expect(
-        BiliBeatsTheme.dark().colorScheme.error,
-        BiliBeatsTokens.dark.errorText,
-      );
-      expect(
-        BiliBeatsTokens.light.copyWith(errorText: Colors.pink).errorText,
-        Colors.pink,
-      );
-      expect(
-        BiliBeatsTokens.light.lerp(BiliBeatsTokens.dark, 0.5).errorText,
-        Color.lerp(
+          BiliBeatsTheme.light().colorScheme.error,
           BiliBeatsTokens.light.errorText,
+        );
+        expect(
+          BiliBeatsTheme.dark().colorScheme.error,
           BiliBeatsTokens.dark.errorText,
-          0.5,
-        ),
-      );
-    });
+        );
+        expect(
+          BiliBeatsTokens.light.copyWith(errorText: Colors.pink).errorText,
+          Colors.pink,
+        );
+        expect(
+          BiliBeatsTokens.light.lerp(BiliBeatsTokens.dark, 0.5).errorText,
+          Color.lerp(
+            BiliBeatsTokens.light.errorText,
+            BiliBeatsTokens.dark.errorText,
+            0.5,
+          ),
+        );
+      },
+    );
   });
 
   group('ArtworkImage', () {
-    testWidgets('passes Bilibili Referer and User-Agent headers and decode width cap', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: BiliBeatsTheme.light(),
-          home: const MediaQuery(
-            data: MediaQueryData(devicePixelRatio: 2.0),
-            child: Scaffold(
-              body: ArtworkImage(
-                url: '//i0.hdslb.com/bfs/archive/test.jpg',
-                size: 48,
-                borderRadius: 10,
-              ),
-            ),
-          ),
-        ),
-      );
-      final image = tester.widget<Image>(find.byType(Image));
-      final resize = image.image as ResizeImage;
-      expect(resize.width, 144);
-      expect(resize.height, isNull);
-      final provider = resize.imageProvider as NetworkImage;
-      expect(provider.url, 'https://i0.hdslb.com/bfs/archive/test.jpg');
-      expect(provider.headers?['Referer'], 'https://www.bilibili.com/');
-      expect(provider.headers?['User-Agent'], contains('Mozilla/5.0'));
-    });
-
-    testWidgets('clamps aspect-preserving cacheWidth across sizes without cacheHeight', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: BiliBeatsTheme.light(),
-          home: const MediaQuery(
-            data: MediaQueryData(devicePixelRatio: 2.0),
-            child: Scaffold(
-              body: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    ArtworkImage(url: 'https://i0.hdslb.com/tiny.jpg', size: 20),
-                    ArtworkImage(url: 'https://i0.hdslb.com/mid.jpg', size: 60),
-                    ArtworkImage(url: 'https://i0.hdslb.com/hero.jpg', size: 800),
-                  ],
+    testWidgets(
+      'passes Bilibili Referer and User-Agent headers and decode width cap',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: BiliBeatsTheme.light(),
+            home: const MediaQuery(
+              data: MediaQueryData(devicePixelRatio: 2.0),
+              child: Scaffold(
+                body: ArtworkImage(
+                  url: '//i0.hdslb.com/bfs/archive/test.jpg',
+                  size: 48,
+                  borderRadius: 10,
                 ),
               ),
             ),
           ),
-        ),
-      );
-      final images = tester.widgetList<Image>(find.byType(Image)).toList();
-      expect(images, hasLength(3));
-      final resizes = images.map((img) => img.image as ResizeImage).toList();
-      expect(resizes[0].width, 64);
-      expect(resizes[0].height, isNull);
-      expect(resizes[1].width, 180);
-      expect(resizes[1].height, isNull);
-      expect(resizes[2].width, 1024);
-      expect(resizes[2].height, isNull);
-    });
+        );
+        final image = tester.widget<Image>(find.byType(Image));
+        final resize = image.image as ResizeImage;
+        expect(resize.width, 144);
+        expect(resize.height, isNull);
+        final provider = resize.imageProvider as NetworkImage;
+        expect(provider.url, 'https://i0.hdslb.com/bfs/archive/test.jpg');
+        expect(provider.headers?['Referer'], 'https://www.bilibili.com/');
+        expect(provider.headers?['User-Agent'], contains('Mozilla/5.0'));
+      },
+    );
+
+    testWidgets(
+      'clamps aspect-preserving cacheWidth across sizes without cacheHeight',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: BiliBeatsTheme.light(),
+            home: const MediaQuery(
+              data: MediaQueryData(devicePixelRatio: 2.0),
+              child: Scaffold(
+                body: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      ArtworkImage(
+                        url: 'https://i0.hdslb.com/tiny.jpg',
+                        size: 20,
+                      ),
+                      ArtworkImage(
+                        url: 'https://i0.hdslb.com/mid.jpg',
+                        size: 60,
+                      ),
+                      ArtworkImage(
+                        url: 'https://i0.hdslb.com/hero.jpg',
+                        size: 800,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final images = tester.widgetList<Image>(find.byType(Image)).toList();
+        expect(images, hasLength(3));
+        final resizes = images.map((img) => img.image as ResizeImage).toList();
+        expect(resizes[0].width, 64);
+        expect(resizes[0].height, isNull);
+        expect(resizes[1].width, 180);
+        expect(resizes[1].height, isNull);
+        expect(resizes[2].width, 1024);
+        expect(resizes[2].height, isNull);
+      },
+    );
 
     testWidgets('renders placeholder for null/empty url and on load error', (
       tester,
@@ -693,25 +720,80 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        find.byKey(ArtworkImage.placeholderKey),
-        findsNWidgets(3),
-      );
+      expect(find.byKey(ArtworkImage.placeholderKey), findsNWidgets(3));
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('renders imageProviderOverride without error', (tester) async {
       // 1x1 transparent PNG
       final pngBytes = Uint8List.fromList(<int>[
-        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-        0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-        0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
-        0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-        0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
-        0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
-        0x42, 0x60, 0x82,
+        0x89,
+        0x50,
+        0x4E,
+        0x47,
+        0x0D,
+        0x0A,
+        0x1A,
+        0x0A,
+        0x00,
+        0x00,
+        0x00,
+        0x0D,
+        0x49,
+        0x48,
+        0x44,
+        0x52,
+        0x00,
+        0x00,
+        0x00,
+        0x01,
+        0x00,
+        0x00,
+        0x00,
+        0x01,
+        0x08,
+        0x06,
+        0x00,
+        0x00,
+        0x00,
+        0x1F,
+        0x15,
+        0xC4,
+        0x89,
+        0x00,
+        0x00,
+        0x00,
+        0x0A,
+        0x49,
+        0x44,
+        0x41,
+        0x54,
+        0x78,
+        0x9C,
+        0x63,
+        0x00,
+        0x01,
+        0x00,
+        0x00,
+        0x05,
+        0x00,
+        0x01,
+        0x0D,
+        0x0A,
+        0x2D,
+        0xB4,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x49,
+        0x45,
+        0x4E,
+        0x44,
+        0xAE,
+        0x42,
+        0x60,
+        0x82,
       ]);
       await tester.pumpWidget(
         MaterialApp(
@@ -810,7 +892,11 @@ void main() {
   });
 
   group('Responsive layout without overflow', () {
-    for (final size in const [Size(960, 640), Size(1280, 800)]) {
+    for (final size in const [
+      Size(800, 600),
+      Size(960, 640),
+      Size(1260, 840),
+    ]) {
       for (final locale in const ['zh', 'en']) {
         testWidgets(
           'shell renders overflow-free at ${size.width.toInt()}x${size.height.toInt()} in $locale',
@@ -841,7 +927,10 @@ void main() {
             );
             api.queueController.add(
               QueueSnapshot(
-                items: [longTrack, _track('BV1next', '2', coverUrl: '')],
+                items: [
+                  longTrack,
+                  _track('BV1next', '2', coverUrl: ''),
+                ],
                 currentIndex: BigInt.zero,
                 positionMs: BigInt.from(42000),
                 playMode: PlayMode.loopAll,
@@ -898,9 +987,12 @@ void main() {
             child: BiliBeatsApp(
               onSearchSubmit: (q) => lastSubmittedQuery = q,
               onAuthTap: () => authTapped++,
-              searchBuilder: (ctx, query) => Center(child: Text('SEARCH:$query')),
-              libraryBuilder: (ctx) => const Center(child: Text('LIBRARY_VIEW')),
-              settingsBuilder: (ctx) => const Center(child: Text('SETTINGS_VIEW')),
+              searchBuilder: (ctx, query) =>
+                  Center(child: Text('SEARCH:$query')),
+              libraryBuilder: (ctx) =>
+                  const Center(child: Text('LIBRARY_VIEW')),
+              settingsBuilder: (ctx) =>
+                  const Center(child: Text('SETTINGS_VIEW')),
               lyricsOverlayBuilder: (ctx, onClose) => Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -1118,7 +1210,16 @@ void main() {
         expect(api.removedQueueIndices, [0]);
 
         await tester.tap(find.byKey(QueueDrawer.clearButtonKey));
-        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(api.clearQueueCalls, 0);
+        await tester.tap(find.text(l10n.cancel));
+        await tester.pumpAndSettle();
+        expect(api.clearQueueCalls, 0);
+
+        await tester.tap(find.byKey(QueueDrawer.clearButtonKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(QueueDrawer.confirmClearButtonKey));
+        await tester.pumpAndSettle();
         expect(api.clearQueueCalls, 1);
 
         api.queueController.add(
@@ -1141,59 +1242,60 @@ void main() {
       },
     );
 
-    testWidgets('displays global toast banner and supports manual & auto dismiss', (
-      tester,
-    ) async {
-      await _setSurfaceSize(tester, const Size(1280, 800));
-      final api = _FakeBridgeApi()
-        ..prefs = const AppPreferences(
-          themeMode: 'dark',
-          locale: 'en',
-          motionMode: 'immersive',
-          audioQuality: AudioQuality.high,
-          volume: 0.8,
-          playMode: PlayMode.sequential,
+    testWidgets(
+      'displays global toast banner and supports manual & auto dismiss',
+      (tester) async {
+        await _setSurfaceSize(tester, const Size(1280, 800));
+        final api = _FakeBridgeApi()
+          ..prefs = const AppPreferences(
+            themeMode: 'dark',
+            locale: 'en',
+            motionMode: 'immersive',
+            audioQuality: AudioQuality.high,
+            volume: 0.8,
+            playMode: PlayMode.sequential,
+          );
+        addTearDown(api.close);
+
+        await tester.pumpWidget(
+          _wrapApp(api: api, child: const BiliBeatsApp()),
         );
-      addTearDown(api.close);
+        await tester.pumpAndSettle();
 
-      await tester.pumpWidget(
-        _wrapApp(api: api, child: const BiliBeatsApp()),
-      );
-      await tester.pumpAndSettle();
+        api.toastsController.add(
+          const ToastEvent(
+            level: ToastLevel.warning,
+            code: ToastCode.custom,
+            message: 'Reconnecting...',
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('Reconnecting...'), findsOneWidget);
 
-      api.toastsController.add(
-        const ToastEvent(
-          level: ToastLevel.warning,
-          code: ToastCode.custom,
-          message: 'Reconnecting...',
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(find.text('Reconnecting...'), findsOneWidget);
+        await tester.tap(find.byKey(BiliBeatsShell.toastCloseKey));
+        await tester.pumpAndSettle();
+        expect(find.text('Reconnecting...'), findsNothing);
 
-      await tester.tap(find.byKey(BiliBeatsShell.toastCloseKey));
-      await tester.pumpAndSettle();
-      expect(find.text('Reconnecting...'), findsNothing);
+        api.toastsController.add(
+          const ToastEvent(
+            level: ToastLevel.error,
+            code: ToastCode.custom,
+            message: 'Stream failed',
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('Stream failed'), findsOneWidget);
 
-      api.toastsController.add(
-        const ToastEvent(
-          level: ToastLevel.error,
-          code: ToastCode.custom,
-          message: 'Stream failed',
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(find.text('Stream failed'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        expect(find.text('Stream failed'), findsNothing);
 
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
-      expect(find.text('Stream failed'), findsNothing);
-
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpAndSettle();
-    });
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
 
     testWidgets(
       'localizes backend ToastCode events in English and Simplified Chinese',
@@ -1346,9 +1448,9 @@ void main() {
         await tester.pumpAndSettle();
 
         // Adjust volume & playMode via PlayerBar.
-        tester
-            .widget<Slider>(find.byKey(PlayerBar.volumeSliderKey))
-            .onChanged!(0.33);
+        tester.widget<Slider>(find.byKey(PlayerBar.volumeSliderKey)).onChanged!(
+          0.33,
+        );
         await tester.tap(find.byKey(PlayerBar.playModeButtonKey));
         await tester.pumpAndSettle();
 
@@ -1594,9 +1696,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(l10n.errorWithDetail('device busy')), findsNothing);
 
-        tester
-            .widget<Slider>(find.byKey(PlayerBar.volumeSliderKey))
-            .onChanged!(0.1);
+        tester.widget<Slider>(find.byKey(PlayerBar.volumeSliderKey)).onChanged!(
+          0.1,
+        );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 250));
         expect(find.text(l10n.errorWithDetail('device busy')), findsOneWidget);
@@ -1616,8 +1718,9 @@ void main() {
         await tester.tap(find.byKey(PlayerBar.queueButtonKey));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(QueueDrawer.clearButtonKey));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 250));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(QueueDrawer.confirmClearButtonKey));
+        await tester.pumpAndSettle();
         expect(find.text(l10n.errorGeneric), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
@@ -1650,9 +1753,9 @@ void main() {
         );
 
         // First local write completes normally.
-        tester
-            .widget<Slider>(find.byKey(PlayerBar.volumeSliderKey))
-            .onChanged!(0.35);
+        tester.widget<Slider>(find.byKey(PlayerBar.volumeSliderKey)).onChanged!(
+          0.35,
+        );
         await tester.pumpAndSettle();
         expect(api.volumeCalls.last, closeTo(0.35, 0.001));
         expect(
@@ -1682,9 +1785,9 @@ void main() {
         // While a local write is in flight, a queued external update waits until completion.
         final completer = Completer<void>();
         api.setVolumeCompleter = completer;
-        tester
-            .widget<Slider>(find.byKey(PlayerBar.volumeSliderKey))
-            .onChanged!(0.45);
+        tester.widget<Slider>(find.byKey(PlayerBar.volumeSliderKey)).onChanged!(
+          0.45,
+        );
         await tester.pump();
         expect(
           tester.widget<Slider>(find.byKey(PlayerBar.volumeSliderKey)).value,
@@ -1789,14 +1892,18 @@ void main() {
         await tester.pump();
         expect(find.text('COUNT:1'), findsOneWidget);
 
-        await tester.tap(find.byKey(BiliBeatsShell.navItemKey(AppSection.library)));
+        await tester.tap(
+          find.byKey(BiliBeatsShell.navItemKey(AppSection.library)),
+        );
         await tester.pumpAndSettle();
         expect(libraryBuilds, 1);
         expect(settingsBuilds, 0);
         expect(find.text('LIB_LAZY'), findsOneWidget);
         expect(find.text('COUNT:1'), findsNothing);
 
-        await tester.tap(find.byKey(BiliBeatsShell.navItemKey(AppSection.search)));
+        await tester.tap(
+          find.byKey(BiliBeatsShell.navItemKey(AppSection.search)),
+        );
         await tester.pumpAndSettle();
         expect(find.text('COUNT:1'), findsOneWidget);
 
