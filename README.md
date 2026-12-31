@@ -42,32 +42,32 @@ Download pre-built packages from [**GitHub Releases**](https://github.com/sh1j13
 
 ### Fedora / RHEL / openSUSE (`.rpm`)
 ```bash
-sudo dnf install ./bilibeats-1.0.0-1.*.x86_64.rpm
+sudo dnf install ./bilibeats-1.0.1-1.*.x86_64.rpm
 ```
 
 ### Ubuntu / Debian / Linux Mint (`.deb`)
 Compatible with Ubuntu 22.04+, Ubuntu 24.04+, and Debian 12+:
 ```bash
-sudo apt install ./bilibeats_1.0.0_amd64.deb
+sudo apt install ./bilibeats_1.0.1_amd64.deb
 ```
 
 ### Flatpak (Universal Linux)
 ```bash
-flatpak install --user ./BiliBeats-1.0.0-x86_64.flatpak
+flatpak install --user ./BiliBeats-1.0.1-x86_64.flatpak
 flatpak run io.github.sh1j13.BiliBeats
 ```
 
 ### Linux Portable Tarball (`.tar.gz`)
 ```bash
-tar -xzf bilibeats-1.0.0-linux-x86_64.tar.gz
-cd bilibeats-1.0.0-linux-x86_64
+tar -xzf bilibeats-1.0.1-linux-x86_64.tar.gz
+cd bilibeats-1.0.1-linux-x86_64
 ./bilibeats
 # Optional: install launcher & icon into ~/.local/share/applications
 ./install-user-desktop.sh
 ```
 
 ### macOS (Universal `arm64` + `x86_64` `.dmg`)
-1. Open `BiliBeats-1.0.0-macos-universal.dmg` and drag **BiliBeats.app** to **Applications**.
+1. Open `BiliBeats-1.0.1-macos-universal.dmg` and drag **BiliBeats.app** to **Applications**.
 2. Because BiliBeats is distributed as an open-source ad-hoc signed sideload package (outside the Mac App Store), clear the Gatekeeper quarantine attribute once before first launch:
    ```bash
    sudo xattr -cr /Applications/BiliBeats.app
@@ -138,7 +138,7 @@ bash scripts/package-linux.sh
 
 # 4. Package macOS release (.dmg on macOS)
 flutter build macos --release
-bash packaging/macos/build-dmg.sh 1.0.0 universal
+bash packaging/macos/build-dmg.sh 1.0.1 universal
 ```
 
 ---

@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version string (e.g. 1.0.0) when running manually'
+        description: 'Version string (e.g. 1.0.1) when running manually'
         required: false
-        default: '1.0.0'
+        default: '1.0.1'
 
 permissions:
   contents: write
@@ -27,7 +27,7 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VER="${GITHUB_REF#refs/tags/v}"
           else
-            VER="${{ inputs.version || '1.0.0' }}"
+            VER="${{ inputs.version || '1.0.1' }}"
           fi
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
 
@@ -83,7 +83,7 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VER="${GITHUB_REF#refs/tags/v}"
           else
-            VER="${{ inputs.version || '1.0.0' }}"
+            VER="${{ inputs.version || '1.0.1' }}"
           fi
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
 

@@ -3,7 +3,7 @@
 %global app_id io.github.sh1j13.BiliBeats
 
 Name:           bilibeats
-Version:        1.0.0
+Version:        1.0.1
 Release:        1%{?dist}
 Summary:        Modern Bilibili music player with Liquid Glass UI
 License:        MIT
@@ -61,5 +61,8 @@ install -Dm0644 share/metainfo/%{app_id}.metainfo.xml \
 %{_datadir}/metainfo/%{app_id}.metainfo.xml
 
 %changelog
+* Thu Dec 31 2026 sh1j13 <https://github.com/sh1j13> - 1.0.1-1
+- Add queue clear confirmation dialog, search clear UX & rebuild fix, system accessibility support (high contrast, disable animations, macOS Reduce Transparency), adaptive macOS window sizing, and official toplist music_title/singer fields.
+
 * Wed Dec 30 2026 sh1j13 <https://github.com/sh1j13> - 1.0.0-1
 - Initial v1.0.0 release of BiliBeats with Floating Liquid Glass UI and pure-Rust audio engine.

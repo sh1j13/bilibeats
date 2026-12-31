@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'bilibeats_bridge'
-  s.version          = '1.0.0'
+  s.version          = '1.0.1'
   s.summary          = 'Rust audio engine and Bilibili protocol FFI bridge for BiliBeats.'
   s.description      = <<-DESC
 Rust audio engine, bounded HTTP Range streaming, and Bilibili protocol FFI bridge for BiliBeats.

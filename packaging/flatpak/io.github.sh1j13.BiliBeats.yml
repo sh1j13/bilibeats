@@ -36,5 +36,5 @@ modules:
       - install -Dm0644 bundle/LICENSE /app/share/licenses/io.github.sh1j13.BiliBeats/LICENSE
     sources:
       - type: archive
-        path: ../../dist/bilibeats-1.0.0-linux-x86_64.tar.gz
+        path: ../../dist/bilibeats-1.0.1-linux-x86_64.tar.gz
         dest: bundle

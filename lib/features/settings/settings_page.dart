@@ -19,7 +19,7 @@ import '../auth/qr_login_dialog.dart';
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
-  static const appVersion = '1.0.0+1';
+  static const appVersion = '1.0.1+2';
 
   static const loginButtonKey = ValueKey<String>('settings_login_button');
   static const logoutButtonKey = ValueKey<String>('settings_logout_button');

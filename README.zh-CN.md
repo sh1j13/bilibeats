@@ -42,32 +42,32 @@
 
 ### Fedora / RHEL / openSUSE (`.rpm`)
 ```bash
-sudo dnf install ./bilibeats-1.0.0-1.*.x86_64.rpm
+sudo dnf install ./bilibeats-1.0.1-1.*.x86_64.rpm
 ```
 
 ### Ubuntu / Debian / Linux Mint (`.deb`)
 同时兼容 Ubuntu 22.04+、Ubuntu 24.04+ 与 Debian 12+：
 ```bash
-sudo apt install ./bilibeats_1.0.0_amd64.deb
+sudo apt install ./bilibeats_1.0.1_amd64.deb
 ```
 
 ### Flatpak（跨 Linux 发行版通用包）
 ```bash
-flatpak install --user ./BiliBeats-1.0.0-x86_64.flatpak
+flatpak install --user ./BiliBeats-1.0.1-x86_64.flatpak
 flatpak run io.github.sh1j13.BiliBeats
 ```
 
 ### Linux 免安装便携版 (`.tar.gz`)
 ```bash
-tar -xzf bilibeats-1.0.0-linux-x86_64.tar.gz
-cd bilibeats-1.0.0-linux-x86_64
+tar -xzf bilibeats-1.0.1-linux-x86_64.tar.gz
+cd bilibeats-1.0.1-linux-x86_64
 ./bilibeats
 # 可选：注册桌面启动器与图标到 ~/.local/share/applications
 ./install-user-desktop.sh
 ```
 
 ### macOS（Apple Silicon `arm64` + Intel `x86_64` 通用 `.dmg` 侧载安装）
-1. 打开 `BiliBeats-1.0.0-macos-universal.dmg`，将 **BiliBeats.app** 拖入 **Applications（应用程序）**。
+1. 打开 `BiliBeats-1.0.1-macos-universal.dmg`，将 **BiliBeats.app** 拖入 **Applications（应用程序）**。
 2. 由于 macOS 版本采用开源项目常见的 Ad-hoc 签名侧载分发（未上架 Mac App Store），首次打开如遇 Gatekeeper「无法验证开发者」提示，请在终端执行一次以下命令解除隔离属性：
    ```bash
    sudo xattr -cr /Applications/BiliBeats.app
@@ -117,7 +117,7 @@ bash scripts/package-linux.sh
 
 # 4. 构建 macOS Ad-hoc 签名镜像 (.dmg，在 macOS 上执行)
 flutter build macos --release
-bash packaging/macos/build-dmg.sh 1.0.0 universal
+bash packaging/macos/build-dmg.sh 1.0.1 universal
 ```
 
 ---

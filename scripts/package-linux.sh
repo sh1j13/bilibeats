@@ -130,7 +130,7 @@ if command -v flatpak-builder >/dev/null 2>&1; then
   if flatpak info org.freedesktop.Sdk//24.08 >/dev/null 2>&1; then
     echo "    -> Building Flatpak single-file bundle..."
     FP_MANIFEST="$WORK_DIR/${APP_ID}.yml"
-    sed "s|../../dist/bilibeats-1.0.0-linux-x86_64.tar.gz|${TARBALL_PATH}|" \
+    sed -E "s|\.\./\.\./dist/bilibeats-[^/]+-linux-x86_64\.tar\.gz|${TARBALL_PATH}|" \
       "packaging/flatpak/${APP_ID}.yml" > "$FP_MANIFEST"
     if ! flatpak-builder \
       --force-clean \

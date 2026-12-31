@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="1.0.1" date="2026-12-31">
+      <description>
+        <p>Patch release v1.0.1 adding queue clear confirmation dialog, improved search clear UX and typing performance, system high-contrast / reduced-motion / macOS Reduce Transparency accessibility support, adaptive macOS window sizing, and official toplist song title and singer metadata.</p>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-30">
       <description>
         <p>Initial stable v1.0.0 release featuring Floating Liquid Glass Islands UI, pure-Rust DASH fMP4/FLAC audio streaming, word-sweep lyrics, Discover roaming, local playlists, Secret Service / AES-256-GCM session security, and MPRIS 2.2 desktop media controls.</p>
